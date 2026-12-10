@@ -1,0 +1,127 @@
+@{ ViewData["Title"] = "Dashboard"; }
+@{
+    int serversOn = (int)(ViewBag.ServersOn ?? 0);
+    int serversTotal = (int)(ViewBag.Servers ?? 0);
+    int tagCount = (int)(ViewBag.Tags ?? 0);
+    int alarmCount = (int)(ViewBag.Alarms ?? 0);
+    int mappingCount = (int)(ViewBag.Mappings ?? 0);
+    int activeAlarms = (int)(ViewBag.ActiveAlarms ?? 0);
+    int historyRows = (int)(ViewBag.History ?? 0);
+    var log = ViewBag.Logging as LoggingConfiguration;
+}
+
+<div class="actions" style="flex-wrap:wrap; gap:12px;">
+    <div>
+        <h1>Maximus Dashboard</h1>
+        <p class="lead" style="margin-bottom:0;">Accelerating smart business decisions — configure PLCs, tags, alarms, SQL batch tables, and reports in one unified portal.</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a class="btn btn-secondary" asp-controller="LiveMonitor" asp-action="Index">📡 Live Values &amp; Status</a>
+        <a class="btn btn-secondary" asp-controller="Tags" asp-action="ImportWinCc">📥 Import WinCC</a>
+        <a class="btn btn-secondary" asp-controller="Mappings" asp-action="Batch">⚡ Batch Map Tags</a>
+        <a class="btn btn-primary" asp-controller="Servers" asp-action="Create">+ Add PLC / Protocol</a>
+    </div>
+</div>
+
+<div class="grid" style="margin-bottom:20px;">
+    <a asp-controller="Servers" asp-action="Index" class="stat stat-link"><div class="n">@serversOn / @serversTotal</div><div class="l">Servers enabled →</div></a>
+    <a asp-controller="Tags" asp-action="Index" class="stat stat-link"><div class="n">@tagCount</div><div class="l">Tags configured →</div></a>
+    <a asp-controller="Alarms" asp-action="Index" class="stat stat-link"><div class="n">@alarmCount</div><div class="l">Alarm definitions →</div></a>
+    <a asp-controller="Mappings" asp-action="Index" class="stat stat-link"><div class="n">@mappingCount</div><div class="l">Write mappings →</div></a>
+    <a asp-controller="Alarms" asp-action="Active" class="stat stat-link"><div class="n" style="@(activeAlarms > 0 ? "color:var(--warn)" : "")">@activeAlarms</div><div class="l">Active alarms →</div></a>
+    <a asp-controller="Logging" asp-action="Index" class="stat stat-link"><div class="n">@historyRows</div><div class="l">History rows →</div></a>
+</div>
+
+@{ var writeFailures = (int)(ViewBag.WriteFailures ?? 0); }
+@if (writeFailures > 0)
+{
+    <div class="alert err">
+        <strong>@writeFailures batch record(s) were not saved.</strong>
+        A write into a batch table failed and has not recovered, so the report for the affected batch is incomplete.
+        <a asp-controller="WriteFailures" asp-action="Index">Investigate</a>.
+    </div>
+}
+
+<div class="card">
+    <h2 style="margin-top:0;">Quick Start Setup Workflow</h2>
+    <p class="muted" style="margin:0;">Follow these 5 steps to go from initial installation to live PLC logging and batch reports.</p>
+    <div class="step-grid">
+        <div class="step-card @(serversOn > 0 ? "done" : "")">
+            <div class="step-num"><span>Step 1 · Connections</span><span class="badge @(serversOn > 0 ? "on" : "off")">@(serversOn > 0 ? "Ready" : "Start Here")</span></div>
+            <strong>Connect PLCs / Protocols</strong>
+            <div class="muted" style="font-size:12px;">Add S7, OPC UA/DA, Modbus, EtherNet/IP, MQTT, BACnet, or import WinCC exports.</div>
+            <div style="margin-top:auto; display:flex; gap:6px; flex-wrap:wrap;">
+                <a class="btn btn-primary btn-sm" asp-controller="Servers" asp-action="Create">+ Add Server</a>
+                <a class="btn btn-secondary btn-sm" asp-controller="Tags" asp-action="ImportWinCc">WinCC Import</a>
+            </div>
+        </div>
+        <div class="step-card @(tagCount > 0 ? "done" : "")">
+            <div class="step-num"><span>Step 2 · Tags</span><span class="badge @(tagCount > 0 ? "on" : "off")">@tagCount Tags</span></div>
+            <strong>Configure &amp; Browse Tags</strong>
+            <div class="muted" style="font-size:12px;">Define addresses, sampling rates, deadbands, and CSV / OPC server tag discovery.</div>
+            <div style="margin-top:auto; display:flex; gap:6px; flex-wrap:wrap;">
+                <a class="btn btn-secondary btn-sm" asp-controller="Tags" asp-action="Index">Manage Tags</a>
+                <a class="btn btn-secondary btn-sm" asp-controller="Tags" asp-action="Create">+ Add Tag</a>
+            </div>
+        </div>
+        <div class="step-card @(alarmCount > 0 ? "done" : "")">
+            <div class="step-num"><span>Step 3 · Alarms</span><span class="badge @(alarmCount > 0 ? "on" : "off")">@alarmCount Rules</span></div>
+            <strong>Set Limit &amp; Bit Alarms</strong>
+            <div class="muted" style="font-size:12px;">Configure HH/H/L/LL thresholds, deviation bands, hysteresis, and priorities.</div>
+            <div style="margin-top:auto;">
+                <a class="btn btn-secondary btn-sm" asp-controller="Alarms" asp-action="Index">Alarm Setup</a>
+            </div>
+        </div>
+        <div class="step-card @(mappingCount > 0 ? "done" : "")">
+            <div class="step-num"><span>Step 4 · SQL Sync</span><span class="badge @(mappingCount > 0 ? "on" : "off")">@mappingCount Maps</span></div>
+            <strong>Map Tags to Batch Tables</strong>
+            <div class="muted" style="font-size:12px;">Map tags to SQL columns via trigger, interval, or batch-end snapshot templates.</div>
+            <div style="margin-top:auto; display:flex; gap:6px; flex-wrap:wrap;">
+                <a class="btn btn-secondary btn-sm" asp-controller="Mappings" asp-action="Batch">Batch Mapper</a>
+                <a class="btn btn-secondary btn-sm" asp-controller="Mappings" asp-action="Index">All Maps</a>
+            </div>
+        </div>
+        <div class="step-card @(log is not null ? "done" : "")">
+            <div class="step-num"><span>Step 5 · Reports</span><span class="badge @(log is not null ? "on" : "off")">@(log is not null ? "Configured" : "Optional")</span></div>
+            <strong>Logging &amp; Reporting</strong>
+            <div class="muted" style="font-size:12px;">Control CSV/SQL history retention, equipment profiles, and DevExpress batch reports.</div>
+            <div style="margin-top:auto; display:flex; gap:6px; flex-wrap:wrap;">
+                <a class="btn btn-secondary btn-sm" asp-controller="Logging" asp-action="Index">Logging</a>
+                <a class="btn btn-secondary btn-sm" asp-controller="Reporting" asp-action="Index">Reporting</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="card">
+        <h2 style="margin-top:0;">Active protocols</h2>
+        @{ var protos = ViewBag.Protocols as List<string> ?? new List<string>(); }
+        @if (protos.Count == 0)
+        {
+            <p class="muted">No enabled server configured yet. <a asp-controller="Servers" asp-action="Create">Add one</a> and choose Simulation, OPC DA, OPC UA, Siemens S7, Modbus TCP/RTU, EtherNet/IP, MQTT, or BACnet/IP.</p>
+        }
+        else
+        {
+            foreach (var p in protos) { <span class="badge proto">@p</span> <text>&nbsp;</text> }
+        }
+    </div>
+
+    <div class="card">
+        <h2 style="margin-top:0;">Data logging</h2>
+        @if (log is null)
+        {
+            <p class="muted">Not configured — <a asp-controller="Logging" asp-action="Index">set it up</a>.</p>
+        }
+        else
+        {
+            <p>
+                CSV <span class="badge @(log.CsvEnabled ? "on" : "off")">@(log.CsvEnabled ? "on" : "off")</span>
+                SQL history <span class="badge @(log.SqlHistoryEnabled ? "on" : "off")">@(log.SqlHistoryEnabled ? "on" : "off")</span>
+                File <span class="badge @(log.FileLogEnabled ? "on" : "off")">@(log.FileLogEnabled ? "on" : "off")</span>
+                Event Log <span class="badge @(log.EventLogEnabled ? "on" : "off")">@(log.EventLogEnabled ? "on" : "off")</span>
+            </p>
+            <p class="muted" style="margin-bottom:0;">Level @log.MinimumLevel · batch @log.BatchSize · retention @log.SqlRetentionDays d (SQL) / @log.CsvRetentionDays d (CSV)</p>
+        }
+    </div>
+</div>

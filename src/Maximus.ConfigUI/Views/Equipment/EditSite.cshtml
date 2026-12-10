@@ -1,0 +1,69 @@
+@model SiteConfiguration
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Add Plant Site" : $"Edit Site {Model.SiteCode}";
+}
+
+<h1>@ViewData["Title"]</h1>
+<p class="lead">Configure enterprise plant hierarchy and localized timezone settings for 21 CFR Part 11 compliance.</p>
+
+<form asp-action="SaveSite" method="post" class="card">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="CreatedAtUtc" />
+    <input type="hidden" asp-for="CreatedBy" />
+
+    <div class="row3">
+        <div>
+            <label asp-for="SiteCode">Site Code</label>
+            <input asp-for="SiteCode" placeholder="e.g. GAGILLAPUR, SITE-01" required />
+        </div>
+        <div>
+            <label asp-for="CompanyName">Company Name</label>
+            <input asp-for="CompanyName" placeholder="e.g. Granules India Limited" required />
+        </div>
+        <div>
+            <label asp-for="SiteName">Site Display Name</label>
+            <input asp-for="SiteName" placeholder="e.g. Granules India Ltd. Gagillapur" required />
+        </div>
+    </div>
+
+    <div class="row3">
+        <div>
+            <label asp-for="FacilityCode">Facility / Building Code</label>
+            <input asp-for="FacilityCode" placeholder="e.g. FD-01, OSD-BLOCK-A" />
+        </div>
+        <div>
+            <label asp-for="TimeZoneId">Facility TimeZone (IANA / Windows ID)</label>
+            <input asp-for="TimeZoneId" placeholder="e.g. Asia/Kolkata, UTC, America/New_York" required />
+            <div class="hint">Stored timestamps are UTC; reports are rendered in this localized wall clock.</div>
+        </div>
+        <div>
+            <label asp-for="IsActive">Status</label>
+            <select asp-for="IsActive">
+                <option value="true" selected="@Model.IsActive">Active</option>
+                <option value="false" selected="@(!Model.IsActive)">Inactive</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="row2">
+        <div>
+            <label asp-for="DateFormat">Date Display Format</label>
+            <input asp-for="DateFormat" placeholder="dd-MMM-yyyy" />
+        </div>
+        <div>
+            <label asp-for="TimeFormat">Time Display Format</label>
+            <input asp-for="TimeFormat" placeholder="HH:mm:ss" />
+        </div>
+    </div>
+
+    <div>
+        <label asp-for="FooterText">Controlled Document Footer Text</label>
+        <input asp-for="FooterText" placeholder="e.g. A Unit of IDEX Corporation" />
+    </div>
+
+    <div class="form-actions" style="margin-top: 1.5rem;">
+        <button type="submit" class="btn btn-primary">Save Site Configuration</button>
+        <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+    </div>
+</form>

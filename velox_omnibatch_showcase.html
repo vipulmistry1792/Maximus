@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Velox OmniBatch™ — Universal Industrial Batch & 21 CFR Part 11 Reporting by Velox Automation</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  
+  <!-- Three.js & OrbitControls from CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/lucide.min.js"></script>
+
+  <style>
+    :root {
+      --bg-dark: #070a13;
+      --bg-card: rgba(15, 23, 42, 0.75);
+      --bg-card-border: rgba(56, 189, 248, 0.2);
+      --primary: #0284c7;
+      --primary-neon: #38bdf8;
+      --accent-cyan: #06b6d4;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --font-display: 'Orbitron', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: var(--font-body);
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+
+    /* Ambient Background Glow */
+    .ambient-glow {
+      position: fixed;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(14, 165, 233, 0.15) 0%, rgba(2, 6, 23, 0) 70%);
+      top: -100px;
+      left: -100px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .ambient-glow-2 {
+      position: fixed;
+      width: 800px;
+      height: 800px;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.08) 0%, rgba(2, 6, 23, 0) 70%);
+      bottom: -200px;
+      right: -200px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Header Nav */
+    nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1.25rem 3rem;
+      background: rgba(7, 10, 19, 0.85);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, #0284c7, #10b981);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 15px rgba(56, 189, 248, 0.5);
+    }
+
+    .brand-logo svg {
+      color: #fff;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .company-title {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      background: linear-gradient(90deg, #38bdf8, #a7f3d0);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .product-sub {
+      font-size: 0.7rem;
+      font-family: var(--font-mono);
+      color: var(--accent-cyan);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 2rem;
+      align-items: center;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: color 0.2s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--primary-neon);
+    }
+
+    .badge-cfr {
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #34d399;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    /* Hero Section with 3D Canvas */
+    .hero-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      min-height: 720px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      padding-top: 4rem;
+    }
+
+    #webgl-canvas-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 10;
+      max-width: 620px;
+      margin-left: 5rem;
+      pointer-events: none;
+    }
+
+    .hero-content * {
+      pointer-events: auto;
+    }
+
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 0.4rem 1rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+      color: var(--primary-neon);
+      margin-bottom: 1.25rem;
+      backdrop-filter: blur(8px);
+    }
+
+    .hero-title {
+      font-family: var(--font-display);
+      font-size: 3.2rem;
+      font-weight: 900;
+      line-height: 1.15;
+      margin-bottom: 1.2rem;
+      letter-spacing: -0.02em;
+    }
+
+    .hero-title span {
+      background: linear-gradient(135deg, #38bdf8 0%, #06b6d4 50%, #34d399 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-description {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+      max-width: 540px;
+    }
+
+    .cta-group {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+    }
+
+    .btn {
+      padding: 0.85rem 1.75rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: all 0.25s ease;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #06b6d4);
+      color: #fff;
+      border: none;
+      box-shadow: 0 4px 20px rgba(6, 182, 212, 0.4);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 6px 30px rgba(56, 189, 248, 0.6);
+      transform: translateY(-2px);
+    }
+
+    .btn-outline {
+      background: rgba(15, 23, 42, 0.6);
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(10px);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--primary-neon);
+      color: var(--primary-neon);
+      transform: translateY(-2px);
+    }
+
+    /* 3D Canvas HUD Overlays */
+    .canvas-hud {
+      position: absolute;
+      right: 3rem;
+      top: 6.5rem;
+      z-index: 10;
+      width: 320px;
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--bg-card-border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 0.75rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .hud-title {
+      font-family: var(--font-display);
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--primary-neon);
+      letter-spacing: 0.05em;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      background: #10b981;
+      border-radius: 50%;
+      box-shadow: 0 0 10px #10b981;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 0.4; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.2); }
+      100% { opacity: 0.4; transform: scale(0.9); }
+    }
+
+    .telemetry-row {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .telemetry-label {
+      color: var(--text-muted);
+    }
+
+    .telemetry-val {
+      color: #38bdf8;
+      font-weight: 600;
+    }
+
+    /* 3D Controls Legend */
+    .controls-hint {
+      position: absolute;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      padding: 0.5rem 1.5rem;
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      backdrop-filter: blur(10px);
+    }
+
+    .controls-hint span {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    /* Section Global Styles */
+    section {
+      position: relative;
+      z-index: 10;
+      padding: 6rem 5rem;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .section-tag {
+      font-family: var(--font-mono);
+      color: var(--primary-neon);
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      margin-bottom: 0.5rem;
+    }
+
+    .section-heading {
+      font-family: var(--font-display);
+      font-size: 2.25rem;
+      font-weight: 800;
+      margin-bottom: 1rem;
+    }
+
+    .section-desc {
+      color: var(--text-muted);
+      font-size: 1.05rem;
+      max-width: 700px;
+      margin-bottom: 3.5rem;
+    }
+
+    /* Grid Layouts */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 2rem;
+    }
+
+    .feature-card {
+      background: var(--bg-card);
+      border: 1px solid var(--bg-card-border);
+      border-radius: 16px;
+      padding: 2.25rem;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      position: relative;
+      overflow: hidden;
+      backdrop-filter: blur(12px);
+    }
+
+    .feature-card:hover {
+      transform: translateY(-6px);
+      border-color: rgba(56, 189, 248, 0.6);
+      box-shadow: 0 16px 40px rgba(2, 132, 199, 0.2);
+    }
+
+    .feature-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      background: linear-gradient(90deg, #0284c7, #10b981);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .feature-card:hover::before {
+      opacity: 1;
+    }
+
+    .card-icon {
+      width: 48px;
+      height: 48px;
+      background: rgba(56, 189, 248, 0.15);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--primary-neon);
+      margin-bottom: 1.5rem;
+    }
+
+    .card-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 0.75rem;
+      color: #fff;
+    }
+
+    .card-text {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    /* Architecture Pipeline Flow */
+    .pipeline-wrapper {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 3rem;
+      backdrop-filter: blur(16px);
+    }
+
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.5rem;
+      position: relative;
+    }
+
+    .pipeline-step {
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 12px;
+      padding: 1.5rem;
+      position: relative;
+    }
+
+    .step-num {
+      font-family: var(--font-display);
+      font-size: 0.8rem;
+      color: var(--accent-cyan);
+      margin-bottom: 0.5rem;
+      display: block;
+    }
+
+    .step-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .step-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    /* Live 21 CFR Simulator Interactive */
+    .simulator-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2.5rem;
+      align-items: center;
+    }
+
+    .terminal-box {
+      background: #090d16;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 12px;
+      font-family: var(--font-mono);
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+
+    .terminal-header {
+      background: #111827;
+      padding: 0.75rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .term-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .term-red { background: #ef4444; }
+    .term-yellow { background: #f59e0b; }
+    .term-green { background: #10b981; }
+
+    .term-title {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-left: 0.5rem;
+    }
+
+    .terminal-body {
+      padding: 1.25rem;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      max-height: 380px;
+      overflow-y: auto;
+    }
+
+    .term-line {
+      margin-bottom: 0.4rem;
+    }
+
+    .term-success { color: #34d399; }
+    .term-highlight { color: #38bdf8; }
+    .term-hash { color: #e2e8f0; word-break: break-all; }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 3.5rem 5rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      position: relative;
+      z-index: 10;
+      background: #050811;
+    }
+
+    .footer-brand {
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      color: #fff;
+      margin-bottom: 0.5rem;
+      font-weight: 700;
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .hero-content { margin-left: 2rem; max-width: 90%; }
+      .canvas-hud { display: none; }
+      .pipeline-grid { grid-template-columns: 1fr 1fr; }
+      .simulator-grid { grid-template-columns: 1fr; }
+      section { padding: 4rem 2rem; }
+      nav { padding: 1rem 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ambient Light Fields -->
+  <div class="ambient-glow"></div>
+  <div class="ambient-glow-2"></div>
+
+  <!-- Navigation Bar -->
+  <nav>
+    <a href="#" class="brand">
+      <div class="brand-logo">
+        <i data-lucide="cpu" style="width: 20px; height: 20px;"></i>
+      </div>
+      <div class="brand-text">
+        <span class="company-title">VELOX AUTOMATION</span>
+        <span class="product-sub">OmniBatch™ Enterprise</span>
+      </div>
+    </a>
+
+    <ul class="nav-links">
+      <li><a href="#vision">The Big Idea</a></li>
+      <li><a href="#universal">Any Machine</a></li>
+      <li><a href="#architecture">Architecture</a></li>
+      <li><a href="#compliance">21 CFR Part 11</a></li>
+      <li><a href="#users">Audience</a></li>
+    </ul>
+
+    <div class="badge-cfr">
+      <i data-lucide="shield-check" style="width: 16px; height: 16px;"></i>
+      21 CFR PART 11 VALIDATED
+    </div>
+  </nav>
+
+  <!-- Hero Section with Live 3D Interactive World -->
+  <div class="hero-container">
+    <div id="webgl-canvas-container"></div>
+
+    <div class="hero-content">
+      <div class="hero-pill">
+        <i data-lucide="activity" style="width: 14px; height: 14px;"></i>
+        REAL-TIME INDUSTRIAL DATA PLATFORM
+      </div>
+      
+      <h1 class="hero-title">
+        Universal Batch Engine for <span>Any Machine</span>.
+      </h1>
+
+      <p class="hero-description">
+        <strong>Velox OmniBatch™</strong> eliminates brittle SCADA scripts and manual paperwork. Connect Fitzpatrick roller-compactors, fluid bed dryers, tablet presses, or any PLC directly to a 21 CFR Part 11 compliant reporting and batch intelligence pipeline.
+      </p>
+
+      <div class="cta-group">
+        <a href="#vision" class="btn btn-primary">
+          Explore Platform
+          <i data-lucide="arrow-right" style="width: 18px; height: 18px;"></i>
+        </a>
+        <a href="#compliance" class="btn btn-outline">
+          <i data-lucide="file-check" style="width: 18px; height: 18px;"></i>
+          Compliance Specs
+        </a>
+      </div>
+    </div>
+
+    <!-- Live Telemetry HUD -->
+    <div class="canvas-hud">
+      <div class="hud-header">
+        <span class="hud-title">MACHINE TELEMETRY HUD</span>
+        <div class="pulse-dot"></div>
+      </div>
+      <div class="telemetry-row">
+        <span class="telemetry-label">ACTIVE ASSET</span>
+        <span class="telemetry-val" id="hud-machine">CCS1025 / S7-1500</span>
+      </div>
+      <div class="telemetry-row">
+        <span class="telemetry-label">ACQUIRED TAGS</span>
+        <span class="telemetry-val" id="hud-tags">2,914 Active</span>
+      </div>
+      <div class="telemetry-row">
+        <span class="telemetry-label">ROLL FORCE (kN)</span>
+        <span class="telemetry-val" id="hud-force">42.8 kN</span>
+      </div>
+      <div class="telemetry-row">
+        <span class="telemetry-label">ROLL GAP (mm)</span>
+        <span class="telemetry-val" id="hud-gap">2.34 mm</span>
+      </div>
+      <div class="telemetry-row">
+        <span class="telemetry-label">FEED SCREW SPEED</span>
+        <span class="telemetry-val" id="hud-rpm">18.4 RPM</span>
+      </div>
+      <div class="telemetry-row">
+        <span class="telemetry-label">BATCH PIPELINE</span>
+        <span class="telemetry-val" style="color: #10b981;">STREAMING & SIGNED</span>
+      </div>
+    </div>
+
+    <!-- 3D Controls Legend -->
+    <div class="controls-hint">
+      <span><i data-lucide="mouse-pointer" style="width: 14px; height: 14px;"></i> Drag to Rotate 3D Model</span>
+      <span>•</span>
+      <span><i data-lucide="zoom-in" style="width: 14px; height: 14px;"></i> Scroll to Zoom</span>
+      <span>•</span>
+      <span style="color: #38bdf8;">Interactive Holographic Machinery & Data Stream</span>
+    </div>
+  </div>
+
+  <!-- The Big Idea Section -->
+  <section id="vision">
+    <div class="section-tag">01 / The Big Idea</div>
+    <h2 class="section-heading">Configuration-Driven. Zero Scripting. Zero Gaps.</h2>
+    <p class="section-desc">
+      In traditional plants, SCADA C-scripts and hand-crafted SQL inserts frequently fail silently—leaving QA to discover missing batch logs days later. Velox OmniBatch™ turns hardcoded logic into dynamic configuration with guaranteed store-and-forward reliability.
+    </p>
+
+    <div class="cards-grid">
+      <div class="feature-card">
+        <div class="card-icon">
+          <i data-lucide="database" style="width: 24px; height: 24px;"></i>
+        </div>
+        <h3 class="card-title">Zero Silent Failures</h3>
+        <p class="card-text">
+          Features transactional writes, bidirectional PLC handshakes, and automated store-and-forward local caching during database drops. No batch is ever lost.
+        </p>
+      </div>
+
+      <div class="feature-card">
+        <div class="card-icon">
+          <i data-lucide="sliders" style="width: 24px; height: 24px;"></i>
+        </div>
+        <h3 class="card-title">100% Config-Driven</h3>
+        <p class="card-text">
+          Define tags, batch start/stop triggers, and destination SQL tables inside a modern Web UI. No recompilation, no code deployment, no production line downtime.
+        </p>
+      </div>
+
+      <div class="feature-card">
+        <div class="card-icon">
+          <i data-lucide="stamp" style="width: 24px; height: 24px;"></i>
+        </div>
+        <h3 class="card-title">21 CFR Part 11 Built-In</h3>
+        <p class="card-text">
+          Every configuration change and batch review is sealed into a SHA-256 hash-chained audit trail. Includes role-based digital signatures and tamper alerts.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Universal Machine Compatibility Section -->
+  <section id="universal" style="background: rgba(15, 23, 42, 0.4); border-radius: 32px; border: 1px solid rgba(255, 255, 255, 0.05);">
+    <div class="section-tag">02 / Universal Adaptability</div>
+    <h2 class="section-heading">Connect Any Machine Across Your Plant</h2>
+    <p class="section-desc">
+      Originally perfected on high-demand Fitzpatrick roller-compactors (CCS1025, CCS320, CCS720), the Velox engine supports any industrial manufacturing equipment out-of-the-box.
+    </p>
+
+    <div class="cards-grid">
+      <div class="feature-card">
+        <div class="card-icon"><i data-lucide="layers" style="width: 24px; height: 24px;"></i></div>
+        <h3 class="card-title">Roller Compactors</h3>
+        <p class="card-text">High-speed roll force, roll gap, feed screw currents (HFS, VFS, IFS), and mill speeds with per-second DataLog recording.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="card-icon"><i data-lucide="gauge" style="width: 24px; height: 24px;"></i></div>
+        <h3 class="card-title">Tablet Compression Presses</h3>
+        <p class="card-text">Main compression, pre-compression tonnage, ejection forces, feeder RPMs, and individual tablet rejection diagnostics.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="card-icon"><i data-lucide="wind" style="width: 24px; height: 24px;"></i></div>
+        <h3 class="card-title">Fluid Bed Dryers & Granulators</h3>
+        <p class="card-text">Inlet/outlet air temperatures, spray rate pressures, product moisture levels, and filter bag differential pressures.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="card-icon"><i data-lucide="workflow" style="width: 24px; height: 24px;"></i></div>
+        <h3 class="card-title">Blenders, Sterilizers & Packaging</h3>
+        <p class="card-text">Multi-axis blender speeds, autoclave sterilization F0 lethality values, vial filling accuracy, and carton tracking.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- End-to-End Pipeline Architecture -->
+  <section id="architecture">
+    <div class="section-tag">03 / Solution Architecture</div>
+    <h2 class="section-heading">The Resilient Clean-Architecture Pipeline</h2>
+    <p class="section-desc">
+      Four distinct tiers isolate physical device communication, enterprise database transactions, live web configuration, and desktop GMP report generation.
+    </p>
+
+    <div class="pipeline-wrapper">
+      <div class="pipeline-grid">
+        <div class="pipeline-step">
+          <span class="step-num">STAGE 01</span>
+          <h4 class="step-title">Industrial PLCs</h4>
+          <p class="step-desc">OPC UA, OPC DA, and Siemens S7 native connectivity. Subscribes to live process tags and alarms.</p>
+        </div>
+
+        <div class="pipeline-step">
+          <span class="step-num">STAGE 02</span>
+          <h4 class="step-title">Velox Worker Service</h4>
+          <p class="step-desc">Background Windows Service running deadband filtering, queue writers, and store-and-forward buffers.</p>
+        </div>
+
+        <div class="pipeline-step">
+          <span class="step-num">STAGE 03</span>
+          <h4 class="step-title">Validated SQL Core</h4>
+          <p class="step-desc">Stores Batch_Summary, DataLog intervals, parameters, and the hash-chained 21 CFR AuditHistory.</p>
+        </div>
+
+        <div class="pipeline-step">
+          <span class="step-num">STAGE 04</span>
+          <h4 class="step-title">Reporting & Sign-off</h4>
+          <p class="step-desc">DevExpress-powered desktop application generating audit-ready PDF reports with digital signatures.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 21 CFR Part 11 Interactive Simulator -->
+  <section id="compliance">
+    <div class="section-tag">04 / Cryptographic Security</div>
+    <h2 class="section-heading">21 CFR Part 11 Hash-Chained Verification</h2>
+    <p class="section-desc">
+      See how Velox OmniBatch™ cryptographically binds each batch event and configuration change, preventing undetected alteration.
+    </p>
+
+    <div class="simulator-grid">
+      <div>
+        <h3 style="font-size: 1.5rem; margin-bottom: 1rem;">Mathematical Immutability</h3>
+        <p style="color: var(--text-muted); margin-bottom: 1.5rem;">
+          Every record links to the previous row's cryptographic signature. If any database administrator or actor tampers with historic data in SQL, the hash chain breaks instantly, raising an emergency alert on report review.
+        </p>
+        
+        <ul style="list-style: none; display: flex; flex-direction: column; gap: 1rem;">
+          <li style="display: flex; align-items: center; gap: 0.75rem; color: #38bdf8;">
+            <i data-lucide="check-circle" style="width: 20px; height: 20px;"></i>
+            SHA-256 Chained Integrity across all Audit Logs
+          </li>
+          <li style="display: flex; align-items: center; gap: 0.75rem; color: #34d399;">
+            <i data-lucide="check-circle" style="width: 20px; height: 20px;"></i>
+            Two-Tier Electronic Signatures (Checked / Verified)
+          </li>
+          <li style="display: flex; align-items: center; gap: 0.75rem; color: #a78bfa;">
+            <i data-lucide="check-circle" style="width: 20px; height: 20px;"></i>
+            Non-Repudiation with Active Windows User Binding
+          </li>
+        </ul>
+      </div>
+
+      <div class="terminal-box">
+        <div class="terminal-header">
+          <div class="term-dot term-red"></div>
+          <div class="term-dot term-yellow"></div>
+          <div class="term-dot term-green"></div>
+          <span class="term-title">AuditHistory :: Cryptographic Chain Stream</span>
+        </div>
+        <div class="terminal-body" id="audit-terminal">
+          <div class="term-line"><span class="term-highlight">[SYSTEM START]</span> Service initialized under NT SERVICE\VeloxService</div>
+          <div class="term-line"><span class="term-success">[VERIFIED]</span> S7Online connection stable to 192.100.100.1:102</div>
+          <div class="term-line"><span class="term-highlight">[BATCH TRIGGER]</span> Batch_Running = TRUE for Batch_ID: <span style="color:#fff;">BAT-2026-0941</span></div>
+          <div class="term-line">PrevHash: <span class="term-hash">e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855</span></div>
+          <div class="term-line">CurrHash: <span class="term-hash">4a5f6e8b2c1d9a0f3e7b8c2d5a1e6f9b4c8a2d1e7f9b0c2e4a6d8f1b3e5a7c9d</span></div>
+          <div class="term-line"><span class="term-success">[CHAIN VALID]</span> Zero gaps detected. Tamper test: PASS</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Targeted Audience -->
+  <section id="users">
+    <div class="section-tag">05 / Targeted Stakeholders</div>
+    <h2 class="section-heading">Designed for Cross-Functional Plant Teams</h2>
+    <p class="section-desc">
+      Delivers tailored value to every tier of your manufacturing and compliance ecosystem.
+    </p>
+
+    <div class="cards-grid">
+      <div class="feature-card">
+        <div class="card-icon"><i data-lucide="clipboard-check" style="width: 24px; height: 24px;"></i></div>
+        <h3 class="card-title">QA & Compliance Officers</h3>
+        <p class="card-text">Audit batch dossiers in seconds with certified electronic sign-offs, verified recipes, and complete alarm histories.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="card-icon"><i data-lucide="cpu" style="width: 24px; height: 24px;"></i></div>
+        <h3 class="card-title">Automation & Controls Engineers</h3>
+        <p class="card-text">Add machines, adjust deadbands, and rewire tag write mappings without writing scripts or restarting production services.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="card-icon"><i data-lucide="user-check" style="width: 24px; height: 24px;"></i></div>
+        <h3 class="card-title">Production Supervisors</h3>
+        <p class="card-text">Monitor live trends, roll gap variations, feed screw loads, and batch cycle durations in real time.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="card-icon"><i data-lucide="shield" style="width: 24px; height: 24px;"></i></div>
+        <h3 class="card-title">Plant IT & Validation Leads</h3>
+        <p class="card-text">Rely on clean architecture, isolated SQL databases, zero proprietary runtime lock-in, and full disaster resilience.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-brand">VELOX AUTOMATION PVT. LTD.</div>
+    <p>Velox OmniBatch™ — Enterprise 21 CFR Part 11 Industrial Data & Reporting Platform</p>
+    <p style="margin-top: 0.5rem; color: #475569;">© 2026 Velox Automation. All rights reserved. Built for Fitzpatrick, Siemens S7, and Universal Industrial Standards.</p>
+  </footer>
+
+  <!-- Lucide Icons Initialize -->
+  <script>
+    lucide.createIcons();
+  </script>
+
+  <!-- Three.js 3D Visualizer Script -->
+  <script>
+    // -------------------------------------------------------------
+    // Three.js 3D Industrial Machine & Dataflow Hologram
+    // -------------------------------------------------------------
+    const container = document.getElementById('webgl-canvas-container');
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+
+    // Scene, Camera, Renderer
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x070a13, 0.025);
+
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+    camera.position.set(14, 8, 18);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+    container.appendChild(renderer.domElement);
+
+    // Orbit Controls
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxPolarAngle = Math.PI / 2 + 0.1;
+    controls.minDistance = 6;
+    controls.maxDistance = 35;
+    controls.target.set(0, 2, 0);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0x0f172a, 2.5);
+    scene.add(ambientLight);
+
+    const dirLight1 = new THREE.DirectionalLight(0x38bdf8, 3.0);
+    dirLight1.position.set(10, 20, 15);
+    scene.add(dirLight1);
+
+    const dirLight2 = new THREE.DirectionalLight(0x10b981, 2.0);
+    dirLight2.position.set(-15, 10, -10);
+    scene.add(dirLight2);
+
+    const pointLight = new THREE.PointLight(0x06b6d4, 4, 25);
+    pointLight.position.set(0, 3, 0);
+    scene.add(pointLight);
+
+    // Grid Floor
+    const gridHelper = new THREE.GridHelper(30, 30, 0x0284c7, 0x1e293b);
+    gridHelper.position.y = -0.5;
+    scene.add(gridHelper);
+
+    // -------------------------------------------------------------
+    // 3D Industrial Machine Model (Roller Compactor & Data Hub)
+    // -------------------------------------------------------------
+    const machineGroup = new THREE.Group();
+    scene.add(machineGroup);
+
+    // Metallic Materials
+    const metalMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      metalness: 0.85,
+      roughness: 0.25,
+      wireframe: false
+    });
+
+    const chromeMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      metalness: 0.95,
+      roughness: 0.1
+    });
+
+    const neonCyanMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      wireframe: true
+    });
+
+    const glowEmeraldMat = new THREE.MeshStandardMaterial({
+      color: 0x10b981,
+      emissive: 0x10b981,
+      emissiveIntensity: 0.6,
+      roughness: 0.3
+    });
+
+    // 1. Machine Base
+    const baseGeo = new THREE.BoxGeometry(7, 0.8, 5);
+    const baseMesh = new THREE.Mesh(baseGeo, metalMat);
+    baseMesh.position.y = 0;
+    machineGroup.add(baseMesh);
+
+    // Glowing base edge
+    const edgeGeo = new THREE.BoxGeometry(7.1, 0.1, 5.1);
+    const edgeMesh = new THREE.Mesh(edgeGeo, glowEmeraldMat);
+    edgeMesh.position.y = 0.35;
+    machineGroup.add(edgeMesh);
+
+    // 2. Compactor Housing (Roll Chamber)
+    const housingGeo = new THREE.BoxGeometry(4.5, 4, 3.5);
+    const housingMesh = new THREE.Mesh(housingGeo, metalMat);
+    housingMesh.position.set(0, 2.4, 0);
+    machineGroup.add(housingMesh);
+
+    // Transparent holographic window into compaction chamber
+    const windowMat = new THREE.MeshPhysicalMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.3,
+      roughness: 0.1,
+      transmission: 0.9,
+      thickness: 1.2
+    });
+    const windowGeo = new THREE.BoxGeometry(3.6, 2.8, 3.6);
+    const windowMesh = new THREE.Mesh(windowGeo, windowMat);
+    windowMesh.position.set(0, 2.6, 0);
+    machineGroup.add(windowMesh);
+
+    // 3. Compactor Rolls (Rotating Rollers)
+    const rollerGeo = new THREE.CylinderGeometry(0.85, 0.85, 2.8, 32);
+    
+    // Left Roller (Fixed)
+    const leftRoller = new THREE.Mesh(rollerGeo, chromeMat);
+    leftRoller.rotation.x = Math.PI / 2;
+    leftRoller.position.set(-1.0, 2.4, 0);
+    machineGroup.add(leftRoller);
+
+    // Right Roller (Floating / Hydraulic Gap)
+    const rightRoller = new THREE.Mesh(rollerGeo, chromeMat);
+    rightRoller.rotation.x = Math.PI / 2;
+    rightRoller.position.set(1.0, 2.4, 0);
+    machineGroup.add(rightRoller);
+
+    // 4. Feed Hopper on top
+    const hopperGeo = new THREE.ConeGeometry(1.6, 2, 4);
+    const hopperMesh = new THREE.Mesh(hopperGeo, metalMat);
+    hopperMesh.position.set(0, 5.4, 0);
+    hopperMesh.rotation.y = Math.PI / 4;
+    machineGroup.add(hopperMesh);
+
+    // 5. Vertical Feed Screw (VFS)
+    const screwGeo = new THREE.CylinderGeometry(0.2, 0.2, 2.5, 16);
+    const screwMesh = new THREE.Mesh(screwGeo, chromeMat);
+    screwMesh.position.set(0, 4.4, 0);
+    machineGroup.add(screwMesh);
+
+    // 6. Holographic Data Ring around machine
+    const ringGeo = new THREE.TorusGeometry(4.5, 0.05, 16, 100);
+    const ringMesh = new THREE.Mesh(ringGeo, neonCyanMat);
+    ringMesh.rotation.x = Math.PI / 2;
+    ringMesh.position.y = 2.4;
+    scene.add(ringMesh);
+
+    // Second rotating ring
+    const ringGeo2 = new THREE.TorusGeometry(5.2, 0.04, 16, 100);
+    const ringMesh2 = new THREE.Mesh(ringGeo2, new THREE.MeshBasicMaterial({ color: 0x10b981, wireframe: true }));
+    ringMesh2.rotation.x = Math.PI / 3;
+    ringMesh2.position.y = 2.4;
+    scene.add(ringMesh2);
+
+    // -------------------------------------------------------------
+    // Data Stream Particles flowing from Machine to Cloud/SQL
+    // -------------------------------------------------------------
+    const particleCount = 280;
+    const particleGeo = new THREE.BufferGeometry();
+    const particlePositions = new Float32Array(particleCount * 3);
+    const particleVelocities = [];
+
+    for (let i = 0; i < particleCount; i++) {
+      particlePositions[i * 3] = (Math.random() - 0.5) * 5;
+      particlePositions[i * 3 + 1] = Math.random() * 5 + 1;
+      particlePositions[i * 3 + 2] = (Math.random() - 0.5) * 5;
+
+      particleVelocities.push({
+        x: (Math.random() - 0.5) * 0.04,
+        y: Math.random() * 0.05 + 0.02,
+        z: (Math.random() - 0.5) * 0.04
+      });
+    }
+
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+
+    const particleMat = new THREE.PointsMaterial({
+      color: 0x38bdf8,
+      size: 0.15,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending
+    });
+
+    const particleSystem = new THREE.Points(particleGeo, particleMat);
+    scene.add(particleSystem);
+
+    // -------------------------------------------------------------
+    // Animation Loop
+    // -------------------------------------------------------------
+    let clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const elapsedTime = clock.getElapsedTime();
+
+      // Rotate Compactor Rollers
+      leftRoller.rotation.z += 0.03;
+      rightRoller.rotation.z -= 0.03;
+      screwMesh.rotation.y += 0.05;
+
+      // Animate Hologram Rings
+      ringMesh.rotation.z += 0.005;
+      ringMesh2.rotation.y += 0.007;
+
+      // Gentle floating animation of machine
+      machineGroup.position.y = Math.sin(elapsedTime * 1.5) * 0.1;
+
+      // Animate particles (Data Streaming)
+      const positions = particleSystem.geometry.attributes.position.array;
+      for (let i = 0; i < particleCount; i++) {
+        positions[i * 3 + 1] += particleVelocities[i].y;
+        positions[i * 3] += particleVelocities[i].x;
+        positions[i * 3 + 2] += particleVelocities[i].z;
+
+        // Reset if too high
+        if (positions[i * 3 + 1] > 9) {
+          positions[i * 3 + 1] = 0.5;
+          positions[i * 3] = (Math.random() - 0.5) * 3;
+          positions[i * 3 + 2] = (Math.random() - 0.5) * 3;
+        }
+      }
+      particleSystem.geometry.attributes.position.needsUpdate = true;
+
+      // Update HUD telemetry periodically
+      if (Math.floor(elapsedTime * 5) % 8 === 0) {
+        const force = (42.5 + Math.sin(elapsedTime) * 1.8).toFixed(1);
+        const gap = (2.30 + Math.cos(elapsedTime * 1.5) * 0.08).toFixed(2);
+        const rpm = (18.2 + Math.sin(elapsedTime * 2) * 0.5).toFixed(1);
+        
+        const forceEl = document.getElementById('hud-force');
+        const gapEl = document.getElementById('hud-gap');
+        const rpmEl = document.getElementById('hud-rpm');
+        if (forceEl) forceEl.innerText = `${force} kN`;
+        if (gapEl) gapEl.innerText = `${gap} mm`;
+        if (rpmEl) rpmEl.innerText = `${rpm} RPM`;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // Resize Handler
+    window.addEventListener('resize', () => {
+      const newWidth = container.clientWidth;
+      const newHeight = container.clientHeight;
+      camera.aspect = newWidth / newHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(newWidth, newHeight);
+    });
+
+    // Simulated terminal logs streamer
+    const terminal = document.getElementById('audit-terminal');
+    const logs = [
+      '[STREAM] DataLog interval committed :: RollForce = 42.8 kN, Gap = 2.34 mm',
+      '[HASH UPDATE] AuditHistory signature chained: 7b8c2d5a1e6f9b4c8a...',
+      '[PLC HANDSHAKE] Batch_Running handshake ACK received on Slot 1',
+      '[STATUS] StoreForwardQueue is empty (100% directly synced)',
+      '[E-SIGN AUDIT] QA Officer initiated digital preview [ID: QA_USER_04]'
+    ];
+    let logIndex = 0;
+
+    setInterval(() => {
+      if (terminal) {
+        const div = document.createElement('div');
+        div.className = 'term-line';
+        div.innerHTML = `<span class="term-highlight">${logs[logIndex % logs.length]}</span>`;
+        terminal.appendChild(div);
+        terminal.scrollTop = terminal.scrollHeight;
+        logIndex++;
+      }
+    }, 3800);
+  </script>
+</body>
+</html>

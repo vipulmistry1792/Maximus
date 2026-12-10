@@ -1,0 +1,242 @@
+# ============================================================
+# Visual Studio / .NET
+# Maximus
+# ============================================================
+
+# -------------------------
+# Visual Studio
+# -------------------------
+.vs/
+*.user
+*.userosscache
+*.suo
+*.userprefs
+*.rsuser
+
+# Visual Studio cache / workspace
+.vscode/
+.idea/
+
+# -------------------------
+# Build output
+# -------------------------
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+arm64/
+[Aa]rtifacts/
+[Ll]og/
+[Ll]ogs/
+
+# Generated build files
+*.dll
+*.exe
+*.pdb
+*.cache
+*.tmp
+
+# -------------------------
+# .NET
+# -------------------------
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# NuGet
+*.nupkg
+*.snupkg
+packages/
+.nuget/
+
+# NuGet generated files
+**/obj/project.assets.json
+**/obj/project.nuget.cache
+
+# -------------------------
+# Test Results
+# -------------------------
+TestResults/
+[Tt]est[Rr]esult*/
+*.trx
+*.coverage
+*.coveragexml
+
+# Code coverage
+coverage/
+coverage.opencover.xml
+coverage.cobertura.xml
+
+# -------------------------
+# Rider / ReSharper
+# -------------------------
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+
+# -------------------------
+# Visual Studio Code
+# -------------------------
+.history/
+
+# -------------------------
+# MSBuild
+# -------------------------
+*.binlog
+*.buildlog
+*.tlog
+
+# -------------------------
+# Generated documentation
+# -------------------------
+docs/_site/
+*.xml
+
+# Keep intentionally committed XML documentation if needed
+# !path/to/required/*.xml
+
+# -------------------------
+# Publish output
+# -------------------------
+publish/
+Publish/
+*.publishsettings
+
+# -------------------------
+# Installer / deployment
+# -------------------------
+*.msi
+*.msix
+*.appx
+*.cab
+
+# -------------------------
+# Windows
+# -------------------------
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+
+# -------------------------
+# OS / temporary files
+# -------------------------
+*.bak
+*.swp
+*.swo
+*.orig
+*.tmp
+*.temp
+
+# -------------------------
+# Logs
+# -------------------------
+*.log
+
+# -------------------------
+# Database / local development
+# -------------------------
+*.mdf
+*.ndf
+*.ldf
+*.db
+*.sqlite
+*.sqlite3
+
+# Local database backups
+*.bak
+
+# -------------------------
+# Configuration / secrets
+# -------------------------
+# Ignore local developer configuration
+appsettings.Development.json
+appsettings.Local.json
+appsettings.*.Local.json
+
+# User-specific configuration
+*.local.json
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# -------------------------
+# Certificates / private keys
+# -------------------------
+*.pfx
+*.p12
+*.key
+*.pem
+
+# -------------------------
+# Code signing / secrets
+# -------------------------
+*.snk
+
+# -------------------------
+# Local licensing files
+# -------------------------
+*.hwm
+# Uncomment if .ccslic files contain machine-specific licenses
+# *.ccslic
+
+# -------------------------
+# DevExpress / reporting
+# -------------------------
+# Temporary report designer files
+*.repx.bak
+
+# -------------------------
+# Windows Service / deployment
+# -------------------------
+ServiceInstall/
+ServiceDeploy/
+Deployment/
+Deploy/
+
+# -------------------------
+# Generated configuration
+# -------------------------
+Generated/
+generated/
+
+# -------------------------
+# Docker
+# -------------------------
+docker-compose.override.yml
+
+# -------------------------
+# Azure / local tooling
+# -------------------------
+.vsconfig
+
+# -------------------------
+# Node / frontend tooling
+# -------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# -------------------------
+# Python tooling (if used)
+# -------------------------
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# -------------------------
+# Backup files
+# -------------------------
+*.orig
+*.rej
+*~

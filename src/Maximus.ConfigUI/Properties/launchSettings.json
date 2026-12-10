@@ -1,0 +1,14 @@
+{
+  "profiles": {
+    "Maximus.ConfigUI": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": true,
+      "hotReloadEnabled": false,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:50248;http://localhost:50249"
+    }
+  }
+}

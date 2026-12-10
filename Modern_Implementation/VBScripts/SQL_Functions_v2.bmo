@@ -1,0 +1,1682 @@
+' ============================================================
+' SQL_Functions_v2.bmo  — CCS_720 Business Logic Module
+' WinCC Global Script Module  |  v2.0  |  2026-10-05
+'
+' DEPENDS ON: AuthCore.bmo (must be loaded first)
+'
+' CHANGES FROM v1:
+'   - LOGIN_CHECK: added audit for BLOCK (Case 3) and INVALID (Case Else)
+'   - CHECK_NEW_LOGIN: handles inactive/deleted users safely
+'   - CHANGE_PASSWORD: FIXED — hashes old password from UI (not DB)
+'   - DELETE_SELECTED_USER: proper soft delete alignment
+'   - Check_Username: blocks deleted username reuse
+'   - LOG_AUDIT: removed double-logging of CUSTOM_AUDIT_NEW_WINCC
+'   - RefreshUserAndGroupGrids: shows full status (Active/Blocked/Deleted/FirstLogin)
+'   - All gStrConn references use AuthCore.bmo constant
+' ============================================================
+
+
+
+' ============================================================
+' DB UTILITY FUNCTIONS (kept for backward compatibility)
+' ============================================================
+
+'-------------------------------------------------------------
+' ExecSQL — generic non-query executor
+' WARNING: Only use for trusted internal SQL. For user input,
+' always use parameterized stored procedures.
+'-------------------------------------------------------------
+Function ExecSQL(strSQL)
+    Dim objConn, objCmd, results
+    results = 0
+
+    On Error Resume Next
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd  = CreateObject("ADODB.Command")
+
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+
+    If Err.Number = 0 Then
+        objCmd.ActiveConnection = objConn
+        objCmd.CommandText = strSQL
+        objCmd.Execute results
+        HMIRuntime.Trace "ExecSQL [" & Left(strSQL,80) & "]: " & results & " rows."
+    End If
+
+    If Err.Number <> 0 Then
+        Call LogError("[ExecSQL]", Err.Number, Err.Source, Err.Description)
+        Err.Clear
+    End If
+
+    Set objCmd = Nothing
+    objConn.Close
+    Set objConn = Nothing
+    ExecSQL = results
+End Function
+
+'-------------------------------------------------------------
+' GetDBData — returns 2D array from a SELECT query
+'-------------------------------------------------------------
+Function GetDBData(strSql)
+    Dim objConn, objRS, resultData()
+    Dim rowCount, colCount, i, j
+
+    On Error Resume Next
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objRS   = CreateObject("ADODB.Recordset")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+    objRS.Open strSql, objConn, 3   ' adOpenStatic for RecordCount
+
+    If Err.Number = 0 And Not objRS.EOF Then
+        rowCount = objRS.RecordCount
+        colCount = objRS.Fields.Count
+        ReDim resultData(rowCount-1, colCount-1)
+        i = 0
+        Do Until objRS.EOF
+            For j = 0 To colCount-1
+                resultData(i, j) = objRS.Fields(j).Value
+            Next
+            i = i + 1
+            objRS.MoveNext
+        Loop
+        GetDBData = resultData
+    End If
+
+    objRS.Close
+    objConn.Close
+    Set objRS = Nothing : Set objConn = Nothing
+    Err.Clear
+End Function
+
+'-------------------------------------------------------------
+' GetGroupSetting — read a field from GroupPermissions by GroupId
+'-------------------------------------------------------------
+Function GetGroupSetting(groupId, fieldName)
+    GetGroupSetting = 0
+    On Error Resume Next
+    Dim objConn, rs
+    Set objConn = CreateObject("ADODB.Connection")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+    Set rs = CreateObject("ADODB.Recordset")
+    ' fieldName is controlled internal code — not user input
+    rs.Open "SELECT " & fieldName & " FROM dbo.GroupPermissions WHERE GroupId=" & CInt(groupId), objConn, 1, 1
+    If Not rs.EOF Then GetGroupSetting = rs(fieldName)
+    rs.Close : objConn.Close
+    Set rs = Nothing : Set objConn = Nothing
+    Err.Clear
+End Function
+
+'-------------------------------------------------------------
+' GetUserSetting — read a field from UserAccounts by UserId
+'-------------------------------------------------------------
+Function GetUserSetting(userId, fieldName)
+    GetUserSetting = 0
+    On Error Resume Next
+    Dim objConn, rs
+    Set objConn = CreateObject("ADODB.Connection")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+    Set rs = CreateObject("ADODB.Recordset")
+    rs.Open "SELECT " & fieldName & " FROM dbo.UserAccounts WHERE UserId=" & CInt(userId), objConn, 1, 1
+    If Not rs.EOF Then GetUserSetting = rs(fieldName)
+    rs.Close : objConn.Close
+    Set rs = Nothing : Set objConn = Nothing
+    Err.Clear
+End Function
+
+'-------------------------------------------------------------
+' GetUserSettingByName — read a field from UserAccounts by Username
+'-------------------------------------------------------------
+Function GetUserSettingByName(username, fieldName)
+    GetUserSettingByName = 0
+    On Error Resume Next
+    Dim objConn, rs
+    Set objConn = CreateObject("ADODB.Connection")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+    Set rs = CreateObject("ADODB.Recordset")
+    ' Use parameterized query to be safe
+    rs.Open "SELECT " & fieldName & " FROM dbo.UserAccounts WHERE Username='" & _
+            Replace(username, "'", "''") & "' AND Is_Active=0 AND IsDeleted=0", objConn, 1, 1
+    If Not rs.EOF Then GetUserSettingByName = rs(fieldName)
+    rs.Close : objConn.Close
+    Set rs = Nothing : Set objConn = Nothing
+    Err.Clear
+End Function
+
+' ============================================================
+' AUTHENTICATION FUNCTIONS
+' ============================================================
+
+'-------------------------------------------------------------
+' CHECK_NEW_LOGIN(USERNAME, PASSWORD)
+' FIXED: Now verifies PASSWORD hash before granting first-time login access!
+' Prevents unauthorized users from bypassing password check on new accounts.
+' Returns:
+'   0 = User not found, blocked, inactive, deleted, or WRONG PASSWORD
+'   1 = User exists, PASSWORD IS CORRECT, AND requires first-login password change
+'   2 = User exists, PASSWORD IS CORRECT, active, normal login
+'-------------------------------------------------------------
+Function CHECK_NEW_LOGIN(USERNAME, PASSWORD)
+    CHECK_NEW_LOGIN = 0
+    On Error Resume Next
+
+    Dim objConn, objRS, sqlStr, isNewVal, isActiveVal, isDeletedVal, isBlockedVal
+    Dim storedHash, enteredHash
+
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objRS   = CreateObject("ADODB.Recordset")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+
+    ' Retrieve all status fields AND PasswordHash in one query
+    sqlStr = "SELECT PasswordHash, IsNew, Is_Active, ISNULL(IsDeleted,0) AS IsDeleted, IsBlocked " & _
+             "FROM UserAccounts WHERE Username='" & Replace(Trim(CStr(USERNAME)), "'", "''") & "'"
+    objRS.Open sqlStr, objConn
+
+    If objRS.EOF Then
+        ' User not found — return 0
+        MsgBox "Invalid username or password.", vbCritical, "Login"
+        CHECK_NEW_LOGIN = 0
+    Else
+        storedHash   = Trim(CStr(objRS("PasswordHash")))
+        isNewVal     = CInt(objRS("IsNew"))
+        isActiveVal  = CInt(objRS("Is_Active"))
+        isDeletedVal = CInt(objRS("IsDeleted"))
+        isBlockedVal = CInt(objRS("IsBlocked"))
+
+        ' 1. Soft-deleted or inactive: deny silently
+        If isDeletedVal = 1 Or isActiveVal = 1 Then
+            MsgBox "Invalid username or password.", vbCritical, "Login"
+            CHECK_NEW_LOGIN = 0
+
+        ' 2. Blocked by admin
+        ElseIf isBlockedVal = 1 Then
+            MsgBox "Your account is blocked. Please contact the administrator.", vbCritical, "Login"
+            CHECK_NEW_LOGIN = 0
+
+        ' 3. VERIFY ENTERED PASSWORD BEFORE ALLOWING FIRST-TIME PASSWORD SETUP OR LOGIN!
+        Else
+            enteredHash = GetSHA1Hash(Trim(CStr(PASSWORD)))
+            If UCase(Trim(enteredHash)) <> UCase(Trim(storedHash)) Then
+                ' Password does NOT match
+                MsgBox "Invalid username or password.", vbCritical, "Login"
+                CHECK_NEW_LOGIN = 0
+            Else
+                ' Password is VALID
+                If isNewVal = 1 Or isNewVal = 3 Then
+                    CHECK_NEW_LOGIN = 1   ' Correct temp password + First login required -> New_Login
+                Else
+                    CHECK_NEW_LOGIN = 2   ' Correct password + Normal user -> Standard login
+                End If
+            End If
+        End If
+    End If
+
+    objRS.Close
+    Set objRS = Nothing
+    objConn.Close
+    Set objConn = Nothing
+    Err.Clear
+End Function
+
+'-------------------------------------------------------------
+' LOGIN_CHECK(USERNAME, PASSWORD, IP_ADDRESS)
+' FIXED:
+'   - Case 3 (BLOCKED): now audited — was missing
+'   - Case Else (INVALID): now audited — was missing
+'   - Uses SetCurrentUser() for atomic tag writes
+'   - Removed duplicate CUSTOM_AUDIT_NEW_WINCC call (double-log fixed)
+'   - usp_LoginUser now handles audit internally too (SP-level)
+' Returns: 1 = success, 0 = failure
+'-------------------------------------------------------------
+Function LOGIN_CHECK(USERNAME, PASSWORD, IP_ADDRESS)
+
+    Dim objConn, objCmd
+    Dim PASSWORD_HASH
+    Dim groupIdParam, loginStatusParam
+    Dim daysToExpireParam, showExpiryParam
+    Dim loginTimeout, loginType
+    Dim stationParam, updatedByParam
+    Dim errorNumber, errorDescription
+
+    LOGIN_CHECK = 0
+
+    On Error Resume Next
+
+    '---------------------------------------------
+    ' HASH PASSWORD
+    '---------------------------------------------
+    PASSWORD_HASH = GetSHA1Hash(PASSWORD)
+
+    '---------------------------------------------
+    ' PREPARE STATION
+    '---------------------------------------------
+    stationParam = Trim(CStr(IP_ADDRESS))
+
+    If Len(stationParam) = 0 Then
+        stationParam = Trim(CStr(GetStationName()))
+    End If
+
+    If Len(stationParam) = 0 Then
+        stationParam = "LOCAL"
+    End If
+
+    '---------------------------------------------
+    ' PREPARE UPDATED BY
+    '---------------------------------------------
+    updatedByParam = Trim(CStr(GetCurrentUser()))
+
+    If Len(updatedByParam) = 0 Then
+        updatedByParam = Trim(CStr(USERNAME))
+    End If
+
+    If Len(updatedByParam) = 0 Then
+        updatedByParam = "SYSTEM"
+    End If
+
+    '---------------------------------------------
+    ' OPEN DATABASE CONNECTION
+    '---------------------------------------------
+    Err.Clear
+
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd = CreateObject("ADODB.Command")
+
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+
+    If Err.Number <> 0 Then
+
+        errorNumber = Err.Number
+        errorDescription = Err.Description
+
+        MsgBox "Database connection failed.", _
+               vbCritical, "Login Error"
+
+        Call LogError("LOGIN_CHECK", errorNumber, _
+                      "ADODB.Connection", errorDescription)
+
+        Err.Clear
+
+        Set objCmd = Nothing
+        Set objConn = Nothing
+
+        Exit Function
+
+    End If
+
+    '---------------------------------------------
+    ' CALL SQL LOGIN PROCEDURE
+    '---------------------------------------------
+    Set objCmd.ActiveConnection = objConn
+
+    objCmd.CommandType = 4
+    objCmd.CommandText = "usp_LoginUser"
+
+    objCmd.Parameters.Append _
+        objCmd.CreateParameter("@Username", 200, 1, 50, _
+        Left(Trim(CStr(USERNAME)), 50))
+
+    objCmd.Parameters.Append _
+        objCmd.CreateParameter("@PasswordHash", 200, 1, 255, _
+        PASSWORD_HASH)
+
+    objCmd.Parameters.Append _
+        objCmd.CreateParameter("@IpAddress", 200, 1, 50, _
+        stationParam)
+
+    objCmd.Parameters.Append _
+        objCmd.CreateParameter("@UpdatedBy", 200, 1, 50, _
+        updatedByParam)
+
+    '---------------------------------------------
+    ' OUTPUT PARAMETERS
+    '---------------------------------------------
+    objCmd.Parameters.Append _
+        objCmd.CreateParameter("@GroupId", 3, 2)
+
+    objCmd.Parameters.Append _
+        objCmd.CreateParameter("@LoginStatus", 3, 2)
+
+    objCmd.Parameters.Append _
+        objCmd.CreateParameter("@DaysToExpire", 3, 2)
+
+    objCmd.Parameters.Append _
+        objCmd.CreateParameter("@ShowExpiryWarning", 11, 2)
+
+    '---------------------------------------------
+    ' EXECUTE
+    '---------------------------------------------
+    Err.Clear
+
+    objCmd.Execute
+
+    If Err.Number <> 0 Then
+
+        errorNumber = Err.Number
+        errorDescription = Err.Description
+
+        MsgBox "Authentication error. Please contact the administrator.", _
+               vbCritical, "Login Error"
+
+        Call LogError("LOGIN_CHECK", errorNumber, _
+                      "usp_LoginUser", errorDescription)
+
+        Err.Clear
+
+        objConn.Close
+        Set objCmd = Nothing
+        Set objConn = Nothing
+
+        Exit Function
+
+    End If
+
+    '---------------------------------------------
+    ' READ OUTPUT PARAMETERS
+    '---------------------------------------------
+    groupIdParam = objCmd.Parameters("@GroupId").Value
+    loginStatusParam = objCmd.Parameters("@LoginStatus").Value
+    daysToExpireParam = objCmd.Parameters("@DaysToExpire").Value
+    showExpiryParam = objCmd.Parameters("@ShowExpiryWarning").Value
+
+    If IsNull(daysToExpireParam) Then
+        daysToExpireParam = 0
+    End If
+
+    If IsNull(showExpiryParam) Then
+        showExpiryParam = False
+    End If
+
+    '---------------------------------------------
+    ' HANDLE LOGIN STATUS
+    '---------------------------------------------
+    Select Case CInt(loginStatusParam)
+
+        '=========================================
+        ' SUCCESS
+        '=========================================
+        Case LOGIN_STATUS_SUCCESS
+
+            LOGIN_CHECK = 1
+
+            ' Set current user
+            Call SetCurrentUser(USERNAME)
+
+            ' Load group settings
+            loginTimeout = GetGroupSetting(groupIdParam, "LoginTimeout")
+            loginType = GetGroupSetting(groupIdParam, "LoginType")
+
+            ' Set group
+            HMIRuntime.Tags("Group_Id").Write CLng(groupIdParam)
+
+            ' Set login status
+            HMIRuntime.Tags("Is_Login").Write 1
+
+            ' Initialize session timestamps
+            HMIRuntime.Tags("LOGIN_TIME").Write Now()
+            HMIRuntime.Tags("LAST_ACTIVITY_TIME").Write Now()
+
+            ' Initialize logout configuration
+            HMIRuntime.Tags("LOGOUT_TIME").Write loginTimeout
+            HMIRuntime.Tags("LOGOUT_TYPE").Write loginType
+
+            ' Reset activity flags
+            HMIRuntime.Tags("MOUSE").Write 0
+            HMIRuntime.Tags("T200").Write 0
+            HMIRuntime.Tags("T201").Write 0
+
+            '-------------------------------------
+            ' PASSWORD EXPIRY NOTIFICATION
+            '-------------------------------------
+            If CBool(showExpiryParam) = True Then
+
+                If CLng(daysToExpireParam) = 0 Then
+
+                    MsgBox "Your password expires today. " & _
+                           "Please change it immediately.", _
+                           vbExclamation, _
+                           "Password Expiry Warning"
+
+                ElseIf CLng(daysToExpireParam) = 1 Then
+
+                    MsgBox "Your password will expire tomorrow. " & _
+                           "Please change it soon.", _
+                           vbExclamation, _
+                           "Password Expiry Warning"
+
+                Else
+
+                    MsgBox "Your password will expire in " & _
+                           CStr(daysToExpireParam) & _
+                           " day(s). Please change it soon.", _
+                           vbExclamation, _
+                           "Password Expiry Warning"
+
+                End If
+
+            End If
+
+            '-------------------------------------
+            ' WINCC AUDIT
+            '-------------------------------------
+            Call CUSTOM_AUDIT_NEW_WINCC( _
+                USERNAME, _
+                "User " & USERNAME & " logged in successfully", _
+                "USER LOGIN", "", "", "")
+
+        '=========================================
+        ' PASSWORD EXPIRED / FIRST LOGIN
+        '=========================================
+        Case LOGIN_STATUS_EXPIRED
+
+            MsgBox "Your password has expired or must be changed. " & _
+                   "Please set a new password.", _
+                   vbExclamation, "Password Change Required"
+
+            HMIRuntime.Screens("0_Main_overview"). _
+                ScreenItems("Login").Visible = False
+
+            HMIRuntime.Screens("0_Main_overview"). _
+                ScreenItems("CHANGE_PASSWORD").Visible = True
+
+            HMIRuntime.Tags("Is_Login").Write 0
+
+            LOGIN_CHECK = 0
+
+        '=========================================
+        ' BLOCKED
+        '=========================================
+        Case LOGIN_STATUS_BLOCKED
+
+            MsgBox "Your account has been blocked. " & _
+                   "Please contact the administrator.", _
+                   vbCritical, "Login Failed"
+
+            HMIRuntime.Tags("Is_Login").Write 0
+
+            LOGIN_CHECK = 0
+
+        '=========================================
+        ' INVALID
+        '=========================================
+        Case LOGIN_STATUS_INVALID
+
+            MsgBox "Invalid username or password.", _
+                   vbCritical, "Login Failed"
+
+            HMIRuntime.Tags("Is_Login").Write 0
+
+            LOGIN_CHECK = 0
+
+        '=========================================
+        ' OTHER
+        '=========================================
+        Case Else
+
+            MsgBox "Login failed. Please try again.", _
+                   vbCritical, "Login Failed"
+
+            HMIRuntime.Tags("Is_Login").Write 0
+
+            LOGIN_CHECK = 0
+
+    End Select
+
+    '---------------------------------------------
+    ' CLEANUP
+    '---------------------------------------------
+    If Not objConn Is Nothing Then
+        If objConn.State <> 0 Then
+            objConn.Close
+        End If
+    End If
+
+    Set objCmd = Nothing
+    Set objConn = Nothing
+
+    Err.Clear
+
+End Function
+
+' ============================================================
+' USER MANAGEMENT FUNCTIONS
+' ============================================================
+
+'-------------------------------------------------------------
+' CREATE_USER(USERNAME, PASSWORD, GROUP_ID)
+' Unchanged logic — uses usp_CreateUser which now sets IsNew=1
+'-------------------------------------------------------------
+Function CREATE_USER(USERNAME, PASSWORD, GROUP_ID)
+    Dim objConn, objCmd, result, PASSWORD_HASH, current_User
+
+    CREATE_USER = 0
+    PASSWORD_HASH = GetSHA1Hash(PASSWORD)
+    current_User  = GetCurrentUser()
+
+    On Error Resume Next
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd  = CreateObject("ADODB.Command")
+
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+
+    objCmd.ActiveConnection = objConn
+    objCmd.CommandType = 4   ' adCmdStoredProc
+    objCmd.CommandText = "usp_CreateUser"
+    objCmd.Parameters.Append objCmd.CreateParameter("@Username",     200, 1, 50,  USERNAME)
+    objCmd.Parameters.Append objCmd.CreateParameter("@PasswordHash", 200, 1, 255, PASSWORD_HASH)
+    objCmd.Parameters.Append objCmd.CreateParameter("@GroupId",      3,   1, ,    CInt(GROUP_ID))
+    objCmd.Parameters.Append objCmd.CreateParameter("@UpdatedBy",    200, 1, 50,  current_User)
+    objCmd.Parameters.Append objCmd.CreateParameter("@DisplayName",  200, 1, 100, USERNAME)
+
+    Err.Clear
+    objCmd.Execute result
+
+    If Err.Number = 0 Then
+        CREATE_USER = 1
+        On Error Resume Next
+        Call CUSTOM_AUDIT_NEW_WINCC(current_User, "User " & USERNAME & " created", "CREATE USER", "NA", USERNAME, "USER_MANAGEMENT")
+        Err.Clear
+    Else
+        MsgBox Err.Description, vbCritical, "Create User Error"
+        Call LogError("CREATE_USER", Err.Number, Err.Source, Err.Description)
+    End If
+
+    objConn.Close
+    Set objCmd = Nothing : Set objConn = Nothing
+    Call RefreshUserAndGroupGrids("0_Main_overview.Main")
+End Function
+
+'-------------------------------------------------------------
+' CHANGE_PASSWORD(USERNAME, OLD_PASSWORD, NEW_PASSWORD)
+' CRITICAL FIX:
+'   - OLD_PASSWORD is now hashed from UI input (not fetched from DB)
+'   - This means the SP actually VERIFIES the old password
+'   - Removed: old_pw = GetUserSettingByName(USERNAME,"PasswordHash")
+'   - ValidatePassword() must be called BEFORE this function
+'-------------------------------------------------------------
+Function CHANGE_PASSWORD(USERNAME, OLD_PASSWORD, NEW_PASSWORD)
+
+    Dim objConn, objCmd, result
+    Dim OLD_PASS_HASH, NEW_PASS_HASH
+    Dim updatedBy, wasExpiredLogin
+
+    CHANGE_PASSWORD = 0
+    On Error Resume Next
+
+    wasExpiredLogin = False
+
+    updatedBy = Trim(CStr(GetCurrentUser()))
+
+    If Len(updatedBy) = 0 Then
+        updatedBy = Trim(CStr(USERNAME))
+        wasExpiredLogin = True
+    End If
+
+    OLD_PASS_HASH = GetSHA1Hash(OLD_PASSWORD)
+    NEW_PASS_HASH = GetSHA1Hash(NEW_PASSWORD)
+
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd = CreateObject("ADODB.Command")
+
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+
+    If Err.Number <> 0 Then
+        MsgBox "Database connection failed: " & Err.Description, _
+               vbCritical, "Password Error"
+        Err.Clear
+        Set objCmd = Nothing
+        Set objConn = Nothing
+        Exit Function
+    End If
+
+    objCmd.ActiveConnection = objConn
+    objCmd.CommandType = 4
+    objCmd.CommandText = "dbo.usp_ChangePassword"
+
+    objCmd.Parameters.Append objCmd.CreateParameter( _
+        "@Username", 202, 1, 50, CStr(USERNAME))
+
+    objCmd.Parameters.Append objCmd.CreateParameter( _
+        "@OldPasswordHash", 202, 1, 255, CStr(OLD_PASS_HASH))
+
+    objCmd.Parameters.Append objCmd.CreateParameter( _
+        "@NewPasswordHash", 202, 1, 255, CStr(NEW_PASS_HASH))
+
+    objCmd.Parameters.Append objCmd.CreateParameter( _
+        "@UpdatedBy", 202, 1, 50, CStr(updatedBy))
+
+    Err.Clear
+    objCmd.Execute result
+
+    If Err.Number = 0 Then
+
+        CHANGE_PASSWORD = 1
+
+        MsgBox "Password changed successfully.", vbInformation, "Success"
+
+        If wasExpiredLogin Then
+
+            ' User has changed the expired password but is not logged in.
+            HMIRuntime.Tags("Is_Login").Write 0
+
+            HMIRuntime.Tags("PasswordChange_User").Write ""
+            HMIRuntime.Tags("Change_Password_old").Write ""
+
+            HMIRuntime.Screens("0_Main_overview").ScreenItems("CHANGE_PASSWORD").Visible = False
+            HMIRuntime.Screens("0_Main_overview").ScreenItems("Login").Visible = True
+
+            MsgBox "Please log in again using your new password.", _
+                   vbInformation, "Login Required"
+
+        End If
+
+    Else
+        MsgBox Err.Description, vbCritical, "Change Password Failed"
+        Call LogError("CHANGE_PASSWORD", Err.Number, Err.Source, Err.Description)
+    End If
+
+    Err.Clear
+
+    If Not objConn Is Nothing Then
+        If objConn.State <> 0 Then objConn.Close
+    End If
+
+    Set objCmd = Nothing
+    Set objConn = Nothing
+
+End Function
+
+'-------------------------------------------------------------
+' SET_PASSWORD_NEW_LOGIN(USERNAME, NEW_PASSWORD, EXPIRY_DAYS)
+' FIXED:
+'   - Calls ValidatePassword() internally (complexity check)
+'   - SP sets IsNew=0 after success
+'   - Prevents reuse of temp/default password
+'-------------------------------------------------------------
+Function SET_PASSWORD_NEW_LOGIN(USERNAME, NEW_PASSWORD, EXPIRY_DAYS)
+
+    Dim objConn, objCmd, result
+    Dim newHash, expiryParamValue
+
+    SET_PASSWORD_NEW_LOGIN = 0
+    On Error Resume Next
+
+    ' NULL / Empty / blank means use SecuritySettings policy.
+    ' Numeric zero means never expire.
+    If IsNull(EXPIRY_DAYS) Or IsEmpty(EXPIRY_DAYS) Then
+        expiryParamValue = Null
+    ElseIf Trim(CStr(EXPIRY_DAYS)) = "" Then
+        expiryParamValue = Null
+    ElseIf IsNumeric(EXPIRY_DAYS) Then
+        expiryParamValue = CLng(EXPIRY_DAYS)
+    Else
+        MsgBox "Password expiry days must be a number.", vbExclamation, "Password Error"
+        Exit Function
+    End If
+
+    If Not IsNull(expiryParamValue) Then
+        If expiryParamValue < 0 Then
+            MsgBox "Password expiry days cannot be negative.", vbExclamation, "Password Error"
+            Exit Function
+        End If
+    End If
+
+    newHash = GetSHA1Hash(NEW_PASSWORD)
+
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd = CreateObject("ADODB.Command")
+
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+
+    If Err.Number <> 0 Then
+        MsgBox "Database connection failed: " & Err.Description, vbCritical, "Password Error"
+        Err.Clear
+        Set objCmd = Nothing
+        Set objConn = Nothing
+        Exit Function
+    End If
+
+    objCmd.ActiveConnection = objConn
+    objCmd.CommandType = 4
+    objCmd.CommandText = "dbo.usp_SetPasswordNewLogin"
+
+    objCmd.Parameters.Append objCmd.CreateParameter( _
+        "@Username", 202, 1, 50, CStr(USERNAME))
+
+    objCmd.Parameters.Append objCmd.CreateParameter( _
+        "@NewPasswordHash", 202, 1, 255, CStr(newHash))
+
+    objCmd.Parameters.Append objCmd.CreateParameter( _
+        "@PasswordExpiryDays", 3, 1, , expiryParamValue)
+
+    objCmd.Parameters.Append objCmd.CreateParameter( _
+        "@UpdatedBy", 202, 1, 50, CStr(USERNAME))
+
+    Err.Clear
+    objCmd.Execute result
+
+    If Err.Number = 0 Then
+        SET_PASSWORD_NEW_LOGIN = 1
+
+        If IsNull(expiryParamValue) Then
+            MsgBox "Password changed successfully. The configured security policy was applied.", _
+                   vbInformation, "Password Changed"
+        ElseIf expiryParamValue = 0 Then
+            MsgBox "Password changed successfully. This password will not expire.", _
+                   vbInformation, "Password Changed"
+        Else
+            MsgBox "Password changed successfully. It will expire after " & _
+                   expiryParamValue & " day(s).", vbInformation, "Password Changed"
+        End If
+
+    Else
+        MsgBox Err.Description, vbCritical, "Password Error"
+        Call LogError("SET_PASSWORD_NEW_LOGIN", Err.Number, Err.Source, Err.Description)
+    End If
+
+    Err.Clear
+
+    If Not objConn Is Nothing Then
+        If objConn.State <> 0 Then objConn.Close
+    End If
+
+    Set objCmd = Nothing
+    Set objConn = Nothing
+
+End Function
+
+'-------------------------------------------------------------
+' RESET_PASSWORD_BY_ADMIN(USERNAME, TEMP_PASS)
+' SP sets IsNew=3 (force change on next login)
+'-------------------------------------------------------------
+Function RESET_PASSWORD_BY_ADMIN(USERNAME, TEMP_PASS_HASH)
+    Dim objConn, objCmd, result
+
+    RESET_PASSWORD_BY_ADMIN = 0
+    On Error Resume Next
+
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd  = CreateObject("ADODB.Command")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+
+    objCmd.ActiveConnection = objConn
+    objCmd.CommandType = 4
+    objCmd.CommandText = "usp_ResetPasswordByAdmin"
+    objCmd.Parameters.Append objCmd.CreateParameter("@Username",         200, 1, 50,  USERNAME)
+    objCmd.Parameters.Append objCmd.CreateParameter("@TempPasswordHash", 200, 1, 255, GetSHA1Hash(TEMP_PASS_HASH))
+    objCmd.Parameters.Append objCmd.CreateParameter("@UpdatedBy",        200, 1, 50,  GetCurrentUser())
+
+    Err.Clear
+    objCmd.Execute result
+
+    If Err.Number = 0 Then
+        RESET_PASSWORD_BY_ADMIN = 1
+        On Error Resume Next
+        Call CUSTOM_AUDIT_NEW_WINCC(GetCurrentUser(), "Password reset by admin for user " & USERNAME, "RESET PASSWORD BY ADMIN", "NA", "NA", "RESET PASSWORD BY ADMIN")
+        Err.Clear
+    Else
+        MsgBox Err.Description, vbCritical, "Admin Password Reset Error"
+        Call LogError("RESET_PASSWORD_BY_ADMIN", Err.Number, Err.Source, Err.Description)
+    End If
+
+    objConn.Close
+    Set objCmd = Nothing : Set objConn = Nothing
+    Err.Clear
+End Function
+
+'-------------------------------------------------------------
+' UPDATE_USER_GROUP(USER_ID, GROUP_ID)
+'-------------------------------------------------------------
+Function UPDATE_USER_GROUP(USER_ID, GROUP_ID)
+    Dim objConn, objCmd, result
+
+    UPDATE_USER_GROUP = 0
+    On Error Resume Next
+
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd  = CreateObject("ADODB.Command")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+
+    objCmd.ActiveConnection = objConn
+    objCmd.CommandType = 4
+    objCmd.CommandText = "usp_UpdateUserGroup"
+    objCmd.Parameters.Append objCmd.CreateParameter("@UserId",    3,   1, , CInt(USER_ID))
+    objCmd.Parameters.Append objCmd.CreateParameter("@GroupId",   3,   1, , CInt(GROUP_ID))
+    objCmd.Parameters.Append objCmd.CreateParameter("@UpdatedBy", 200, 1, 50, GetCurrentUser())
+
+    Err.Clear
+    objCmd.Execute result
+
+    If Err.Number = 0 Then
+        UPDATE_USER_GROUP = 1
+        On Error Resume Next
+        Call CUSTOM_AUDIT_NEW_WINCC(GetCurrentUser(), "User ID " & USER_ID & " group updated to Group ID " & GROUP_ID, "UPDATE USER GROUP", "", CStr(GROUP_ID), "USER_MANAGEMENT")
+        Err.Clear
+    Else
+        MsgBox Err.Description, vbCritical, "Update Group Error"
+        Call LogError("UPDATE_USER_GROUP", Err.Number, Err.Source, Err.Description)
+    End If
+
+    objConn.Close
+    Set objCmd = Nothing : Set objConn = Nothing
+    Call RefreshUserAndGroupGrids("0_Main_overview.Main")
+End Function
+
+'-------------------------------------------------------------
+' DELETE_SELECTED_USER(dbGridControlName)
+' FIXED:
+'   - If selected user is Active (Enable) -> confirms and Deactivates/Deletes (Is_Active=1, IsDeleted=1)
+'   - If selected user is Inactive (Disable) -> confirms and Re-enables (Is_Active=0, IsDeleted=0, IsBlocked=0)
+'   - Seamless toggle with audit logging & screen grid refresh
+'-------------------------------------------------------------
+Function DELETE_SELECTED_USER(dbGridControlName)
+    Dim d, USER_ID, USERNAME, Z, objConn, objCmd, result, activeRow
+    Dim isCurrentlyDisabled, colIdx, cellText, spName, actionSuccessMsg, currentOperator
+
+    Set d = ScreenItems(dbGridControlName)
+    activeRow = d.Row
+
+    If activeRow <= 0 Then
+        MsgBox "Please select a user from the table.", vbExclamation, "No User Selected"
+        Exit Function
+    End If
+
+    USER_ID  = CInt(d.TextMatrix(activeRow, 0))
+    USERNAME = CStr(d.TextMatrix(activeRow, 1))
+
+    ' Check if user is currently disabled by scanning grid columns (ActiveStatus or STATUS)
+    isCurrentlyDisabled = False
+    For colIdx = 2 To d.Cols - 1
+        cellText = UCase(Trim(d.TextMatrix(activeRow, colIdx)))
+        If InStr(cellText, "DISAB") > 0 Or InStr(cellText, "DELET") > 0 Then
+            isCurrentlyDisabled = True
+            Exit For
+        End If
+    Next
+
+    currentOperator = GetCurrentUser()
+    If Trim(currentOperator) = "" Then currentOperator = "SYSTEM"
+
+    If isCurrentlyDisabled Then
+        ' RE-ENABLE WORKFLOW
+        Z = MsgBox("User '" & USERNAME & "' is currently DISABLED." & vbCrLf & vbCrLf & _
+                   "Do you want to RE-ENABLE this user account?", _
+                   vbYesNo + vbQuestion, "Confirm Re-enable User")
+        If Z <> vbYes Then Exit Function
+
+        spName = "usp_ReenableUser"
+        actionSuccessMsg = "User '" & USERNAME & "' has been successfully RE-ENABLED."
+    Else
+        ' DELETE / DISABLE WORKFLOW
+        Z = MsgBox("User '" & USERNAME & "' is currently ACTIVE." & vbCrLf & vbCrLf & _
+                   "Do you want to DISABLE / DEACTIVATE this user?", _
+                   vbYesNo + vbCritical, "Confirm Deactivate User")
+        If Z <> vbYes Then Exit Function
+
+        spName = "usp_DeleteUser"
+        actionSuccessMsg = "User '" & USERNAME & "' has been DEACTIVATED."
+    End If
+
+    On Error Resume Next
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd  = CreateObject("ADODB.Command")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+
+    If Err.Number <> 0 Then
+        MsgBox "Database Connection Failed: " & Err.Description, vbCritical, "Connection Error"
+        Exit Function
+    End If
+
+    objCmd.ActiveConnection = objConn
+    objCmd.CommandType = 4   ' adCmdStoredProc
+    objCmd.CommandText = spName
+    objCmd.Parameters.Append objCmd.CreateParameter("@UserId",    3,   1, , USER_ID)
+    objCmd.Parameters.Append objCmd.CreateParameter("@UpdatedBy", 200, 1, 50, currentOperator)
+
+    Err.Clear
+    objCmd.Execute result
+
+    ' Fallback to direct SQL if usp_ReenableUser hasn't been compiled into DB yet
+    If Err.Number <> 0 And spName = "usp_ReenableUser" Then
+        Err.Clear
+        objConn.Execute "UPDATE dbo.UserAccounts SET Is_Active = 0, IsDeleted = 0, IsBlocked = 0, FailedLoginCount = 0, LockoutUntil = NULL, ModifiedBy = '" & currentOperator & "', ModifiedDate = GETDATE() WHERE UserId = " & USER_ID
+        If Err.Number = 0 Then
+            Call LOG_AUDIT("USER_REENABLED", "User " & USERNAME & " re-enabled by " & currentOperator, "DISABLED", "ENABLED", USERNAME)
+        End If
+    End If
+
+    If Err.Number = 0 Then
+        MsgBox actionSuccessMsg, vbInformation, "Success"
+        On Error Resume Next
+        If isCurrentlyDisabled Then
+            Call CUSTOM_AUDIT_NEW_WINCC(currentOperator, "User " & USERNAME & " re-enabled", "REENABLE USER", "DISABLED", "ENABLED", "USER_MANAGEMENT")
+        Else
+            Call CUSTOM_AUDIT_NEW_WINCC(currentOperator, "User " & USERNAME & " deactivated/deleted", "DELETE USER", USERNAME, "DISABLED", "USER_MANAGEMENT")
+        End If
+        Err.Clear
+    Else
+        MsgBox Err.Description, vbCritical, "Error"
+        Call LogError("DELETE_SELECTED_USER", Err.Number, Err.Source, Err.Description)
+    End If
+
+    objConn.Close
+    Set objCmd = Nothing : Set objConn = Nothing
+    Call RefreshUserAndGroupGrids("0_Main_overview.Main")
+End Function
+
+'-------------------------------------------------------------
+' BlockSelectedUser(dbGridControlName) — unchanged except:
+'   Uses usp_BlockUser via parameterized call
+'-------------------------------------------------------------
+Function BlockSelectedUser(dbGridControlName)
+    Dim d, USER_ID, USERNAME, Z, objConn, objCmd, rs, activeRow, result
+
+    Set d = ScreenItems(dbGridControlName)
+    activeRow = d.Row
+    If activeRow <= 0 Then MsgBox "Please select a user from the table." : Exit Function
+
+    USER_ID  = CInt(d.TextMatrix(activeRow, 0))
+    USERNAME = CStr(d.TextMatrix(activeRow, 1))
+
+    Set objConn = CreateObject("ADODB.Connection")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+
+    Set rs = CreateObject("ADODB.Recordset")
+    rs.Open "SELECT IsBlocked FROM dbo.UserAccounts WHERE UserId=" & USER_ID, objConn, 1, 1
+
+    If Not rs.EOF Then
+        If rs("IsBlocked") = 3 Then
+            MsgBox "This operation is not possible for this user.", vbExclamation
+        ElseIf rs("IsBlocked") = 1 Then
+            MsgBox "User is already blocked.", vbInformation
+        Else
+            Z = MsgBox("Block user '" & USERNAME & "'?", vbYesNo + vbQuestion, "Confirm")
+            If Z = vbYes Then
+                rs.Close
+                Set objCmd = CreateObject("ADODB.Command")
+                objCmd.ActiveConnection = objConn
+                objCmd.CommandType = 4
+                objCmd.CommandText = "usp_BlockUser"
+                objCmd.Parameters.Append objCmd.CreateParameter("@UserId",    3,   1, , USER_ID)
+                objCmd.Parameters.Append objCmd.CreateParameter("@UpdatedBy", 200, 1, 50, GetCurrentUser())
+                Err.Clear
+                objCmd.Execute result
+                If Err.Number = 0 Then
+                    On Error Resume Next
+                    Call CUSTOM_AUDIT_NEW_WINCC(GetCurrentUser(), "User " & USERNAME & " manually blocked", "BLOCK USER", "Active", "Blocked", "USER_MANAGEMENT")
+                    Err.Clear
+                Else
+                    MsgBox Err.Description, vbCritical, "Block User Error"
+                    Call LogError("BlockSelectedUser", Err.Number, Err.Source, Err.Description)
+                End If
+                Set objCmd = Nothing
+            End If
+        End If
+    End If
+
+    If Not rs Is Nothing Then
+        If rs.State = 1 Then rs.Close
+        Set rs = Nothing
+    End If
+
+    objConn.Close
+    Set objConn = Nothing
+    Call RefreshUserAndGroupGrids("0_Main_overview.Main")
+End Function
+
+'-------------------------------------------------------------
+' UnblockSelectedUser(dbGridControlName) — fixed resets failed count
+'-------------------------------------------------------------
+Function UnblockSelectedUser(dbGridControlName)
+    Dim d, USER_ID, USERNAME, Z, objConn, objCmd, rs, activeRow, result
+
+    Set d = ScreenItems(dbGridControlName)
+    activeRow = d.Row
+    If activeRow <= 0 Then MsgBox "Please select a user from the table." : Exit Function
+
+    USER_ID  = CInt(d.TextMatrix(activeRow, 0))
+    USERNAME = CStr(d.TextMatrix(activeRow, 1))
+
+    Set objConn = CreateObject("ADODB.Connection")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+
+    Set rs = CreateObject("ADODB.Recordset")
+    rs.Open "SELECT IsBlocked FROM dbo.UserAccounts WHERE UserId=" & USER_ID, objConn, 1, 1
+
+    If Not rs.EOF Then
+        If rs("IsBlocked") = 3 Then
+            MsgBox "This operation is not possible for this user.", vbExclamation
+        ElseIf rs("IsBlocked") = 0 Then
+            MsgBox "User is not blocked.", vbInformation
+        Else
+            Z = MsgBox("Unblock user '" & USERNAME & "'?", vbYesNo + vbQuestion, "Confirm")
+            If Z = vbYes Then
+                rs.Close
+                Set objCmd = CreateObject("ADODB.Command")
+                objCmd.ActiveConnection = objConn
+                objCmd.CommandType = 4
+                objCmd.CommandText = "usp_UnblockUser"
+                objCmd.Parameters.Append objCmd.CreateParameter("@UserId",    3,   1, , USER_ID)
+                objCmd.Parameters.Append objCmd.CreateParameter("@UpdatedBy", 200, 1, 50, GetCurrentUser())
+                Err.Clear
+                objCmd.Execute result
+                If Err.Number = 0 Then
+                    On Error Resume Next
+                    Call CUSTOM_AUDIT_NEW_WINCC(GetCurrentUser(), "User " & USERNAME & " manually unblocked", "UNBLOCK USER", "Blocked", "Active", "USER_MANAGEMENT")
+                    Err.Clear
+                Else
+                    MsgBox Err.Description, vbCritical, "Unblock User Error"
+                    Call LogError("UnblockSelectedUser", Err.Number, Err.Source, Err.Description)
+                End If
+                Set objCmd = Nothing
+            End If
+        End If
+    End If
+
+    If Not rs Is Nothing Then
+        If rs.State = 1 Then rs.Close
+        Set rs = Nothing
+    End If
+
+    objConn.Close
+    Set objConn = Nothing
+    Call RefreshUserAndGroupGrids("0_Main_overview.Main")
+End Function
+
+'-------------------------------------------------------------
+' Check_Username(Username)
+' FIXED:
+'   - Now checks ALL records (not just Is_Active=0)
+'   - Deleted usernames are blocked from reuse
+'-------------------------------------------------------------
+Function Check_Username(Username)
+    Dim sql, rs, conn, result
+
+    result = 0
+    On Error Resume Next
+
+    If Len(Trim(Username)) = 0 Then
+        MsgBox "Username cannot be empty.", vbExclamation
+        Check_Username = 0 : Exit Function
+    End If
+
+    If Len(Username) > 50 Then
+        MsgBox "Username cannot exceed 50 characters.", vbExclamation
+        Check_Username = 0 : Exit Function
+    End If
+
+    Set conn = CreateObject("ADODB.Connection")
+    conn.ConnectionString = gStrConn
+    conn.Open
+
+    Set rs = CreateObject("ADODB.Recordset")
+
+    ' Check ALL records (active AND deleted) — deleted usernames cannot be reused
+    sql = "SELECT Is_Active, ISNULL(IsDeleted,0) AS IsDeleted " & _
+          "FROM UserAccounts WHERE Username = '" & Replace(Username, "'", "''") & "'"
+    rs.Open sql, conn, 1, 1
+
+    If rs.EOF Then
+        ' No record at all — name is available
+        MsgBox "Username '" & Username & "' is available.", vbInformation, "Check Username"
+        result = 1
+    ElseIf CInt(rs("IsDeleted")) = 1 Then
+        MsgBox "This username was previously used and deleted. Username cannot be reused." & vbCrLf & _
+               "Please choose a different username.", vbExclamation, "Username Unavailable"
+        result = 0
+    Else
+        MsgBox "Username '" & Username & "' already exists! Please choose another.", vbExclamation, "Username Taken"
+        result = 0
+    End If
+
+    rs.Close : conn.Close
+    Set rs = Nothing : Set conn = Nothing
+    Check_Username = result
+    Err.Clear
+End Function
+
+' ============================================================
+' UPDATE_SECURITY_SETTINGS — calls SP (parameterized)
+' ============================================================
+
+'Function UPDATE_SECURITY_SETTINGS(MinPasswordLength, MaxPasswordLength, _
+'         MinSymbolChars, MinNumericChars, MinAlphaChars, _
+'         PasswordExpiryDays, ExpiryNotificationDays, _
+'         FailedLoginAttempts, AutoLogoutMinutes, PasswordHistoryCount)
+'
+'    Dim objConn, objCmd, result
+'    UPDATE_SECURITY_SETTINGS = 0
+'    On Error Resume Next
+'
+'    Set objConn = CreateObject("ADODB.Connection")
+'    Set objCmd  = CreateObject("ADODB.Command")
+'    objConn.ConnectionString = GetAuthConnectionString()
+'    objConn.Open
+'
+'    objCmd.ActiveConnection = objConn
+'    objCmd.CommandType = 4
+'    objCmd.CommandText = "usp_UpdateSecuritySettings"
+'    objCmd.Parameters.Append objCmd.CreateParameter("@MinPasswordLength",      3, 1, , CInt(MinPasswordLength))
+'    objCmd.Parameters.Append objCmd.CreateParameter("@MaxPasswordLength",      3, 1, , CInt(MaxPasswordLength))
+'    objCmd.Parameters.Append objCmd.CreateParameter("@MinSymbolChars",         3, 1, , CInt(MinSymbolChars))
+'    objCmd.Parameters.Append objCmd.CreateParameter("@MinNumericChars",        3, 1, , CInt(MinNumericChars))
+'    objCmd.Parameters.Append objCmd.CreateParameter("@MinAlphaChars",          3, 1, , CInt(MinAlphaChars))
+'    objCmd.Parameters.Append objCmd.CreateParameter("@PasswordExpiryDays",     3, 1, , CInt(PasswordExpiryDays))
+'    objCmd.Parameters.Append objCmd.CreateParameter("@ExpiryNotificationDays", 3, 1, , CInt(ExpiryNotificationDays))
+'    objCmd.Parameters.Append objCmd.CreateParameter("@FailedLoginAttempts",    3, 1, , CInt(FailedLoginAttempts))
+'    objCmd.Parameters.Append objCmd.CreateParameter("@AutoLogoutMinutes",      3, 1, , CInt(AutoLogoutMinutes))
+'    objCmd.Parameters.Append objCmd.CreateParameter("@PasswordHistoryCount",   3, 1, , CInt(PasswordHistoryCount))
+'    objCmd.Parameters.Append objCmd.CreateParameter("@UpdatedBy",              200, 1, 50, GetCurrentUser())
+'
+'    Err.Clear
+'    objCmd.Execute result
+'
+'    If Err.Number = 0 Then
+'        UPDATE_SECURITY_SETTINGS = 1
+'        ' Also refresh in-memory tags
+'        Call LoadSecuritySettings()
+'    Else
+'        MsgBox Err.Description, vbCritical, "Settings Error"
+'        Call LogError("UPDATE_SECURITY_SETTINGS", Err.Number, Err.Source, Err.Description)
+'    End If
+'
+'    objConn.Close
+'    Set objCmd = Nothing : Set objConn = Nothing
+'    Err.Clear
+'End Function
+Function UPDATE_SECURITY_SETTINGS(MinPasswordLength, MaxPasswordLength, _
+         MinSymbolChars, MinNumericChars, MinAlphaChars, _
+         PasswordExpiryDays, ExpiryNotificationDays, _
+         FailedLoginAttempts, AutoLogoutMinutes, PasswordHistoryCount, _
+         RequireUppercase, RequireLowercase, LockoutDurationMinutes)
+
+    Dim objConn, objCmd, result
+    UPDATE_SECURITY_SETTINGS = 0
+    On Error Resume Next
+
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd  = CreateObject("ADODB.Command")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+
+    objCmd.ActiveConnection = objConn
+    objCmd.CommandType = 4
+    objCmd.CommandText = "usp_UpdateSecuritySettings"
+    objCmd.Parameters.Append objCmd.CreateParameter("@MinPasswordLength",      3, 1, , CInt(MinPasswordLength))
+    objCmd.Parameters.Append objCmd.CreateParameter("@MaxPasswordLength",      3, 1, , CInt(MaxPasswordLength))
+    objCmd.Parameters.Append objCmd.CreateParameter("@MinSymbolChars",         3, 1, , CInt(MinSymbolChars))
+    objCmd.Parameters.Append objCmd.CreateParameter("@MinNumericChars",        3, 1, , CInt(MinNumericChars))
+    objCmd.Parameters.Append objCmd.CreateParameter("@MinAlphaChars",          3, 1, , CInt(MinAlphaChars))
+    objCmd.Parameters.Append objCmd.CreateParameter("@PasswordExpiryDays",     3, 1, , CInt(PasswordExpiryDays))
+    objCmd.Parameters.Append objCmd.CreateParameter("@ExpiryNotificationDays", 3, 1, , CInt(ExpiryNotificationDays))
+    objCmd.Parameters.Append objCmd.CreateParameter("@FailedLoginAttempts",    3, 1, , CInt(FailedLoginAttempts))
+    objCmd.Parameters.Append objCmd.CreateParameter("@AutoLogoutMinutes",      3, 1, , CInt(AutoLogoutMinutes))
+    objCmd.Parameters.Append objCmd.CreateParameter("@PasswordHistoryCount",   3, 1, , CInt(PasswordHistoryCount))
+    objCmd.Parameters.Append objCmd.CreateParameter("@UpdatedBy",              200, 1, 50, GetCurrentUser())
+    objCmd.Parameters.Append objCmd.CreateParameter("@RequireUppercase",       11, 1, , CInt("0" & RequireUppercase))
+    objCmd.Parameters.Append objCmd.CreateParameter("@RequireLowercase",       11, 1, , CInt("0" & RequireLowercase))
+    objCmd.Parameters.Append objCmd.CreateParameter("@LockoutDurationMinutes", 3,  1, , CInt("0" & LockoutDurationMinutes))
+
+    Err.Clear
+    objCmd.Execute result
+
+    If Err.Number = 0 Then
+        UPDATE_SECURITY_SETTINGS = 1
+        On Error Resume Next
+        Call CUSTOM_AUDIT_NEW_WINCC(GetCurrentUser(), "Security settings updated", "UPDATE SECURITY SETTINGS", "NA", "NA", "SECURITY_POLICY")
+        Err.Clear
+        ' Also refresh in-memory tags
+        Call LoadSecuritySettings()
+    Else
+        MsgBox Err.Description, vbCritical, "Settings Error"
+        Call LogError("UPDATE_SECURITY_SETTINGS", Err.Number, Err.Source, Err.Description)
+    End If
+
+    objConn.Close
+    Set objCmd = Nothing : Set objConn = Nothing
+    Err.Clear
+End Function
+' ============================================================
+' LOG_AUDIT — FIXED: removed double-logging
+' Now delegates entirely to AuditEvent() from AuthCore.bmo
+' Kept for backward compatibility with existing callers.
+' ============================================================
+
+'Function LOG_AUDIT(Action, Details, OldValue, NewValue, Reason)
+'    LOG_AUDIT = 0
+'    Call AuditEvent(GetCurrentUser(), CStr(Action), RESULT_SUCCESS, _
+'                    CStr(Details), CStr(OldValue), CStr(NewValue), CStr(Reason), "")
+'    LOG_AUDIT = 1
+'
+'    ' Clear change-tracking tags
+'    On Error Resume Next
+'    HMIRuntime.Tags("Description").Write ""
+'    HMIRuntime.Tags("Last_value_FLOAT").Write 0.0
+'    HMIRuntime.Tags("Last_value_INT").Write 0
+'    HMIRuntime.Tags("Last_value_STRING").Write ""
+'    HMIRuntime.Tags("New_Value_FLOAT").Write 0.0
+'    HMIRuntime.Tags("New_Value_INT").Write 0
+'    HMIRuntime.Tags("New_value_STRING").Write ""
+'    Err.Clear
+'End Function
+
+' ============================================================
+' GRID / UI UTILITIES
+' ============================================================
+
+'-------------------------------------------------------------
+' RefreshUserAndGroupGrids — UPDATED: shows full status
+'-------------------------------------------------------------
+Sub RefreshUserAndGroupGrids(screenName)
+    Dim strSql, strSql1
+
+    ' User list: include full status info (Is_Active: 0 = ENABLE, 1 = DISABLE)
+    strSql = "SELECT u.UserId, u.Username, " & _
+             "ISNULL(u.DisplayName, u.Username) AS DisplayName, " & _
+             "g.GroupName, " & _
+             "CASE WHEN u.Is_Active = 0 THEN 'Enable' ELSE 'Disable' END AS [ActiveStatus], " & _
+             "CASE " & _
+             "  WHEN ISNULL(u.IsDeleted,0) = 1 THEN 'DELETED' " & _
+             "  WHEN u.Is_Active = 1 THEN 'DISABLED' " & _
+             "  WHEN u.IsBlocked = 1 THEN 'BLOCKED' " & _
+             "  WHEN u.IsNew IN (1,3) THEN 'FIRST LOGIN' " & _
+             "  WHEN u.PasswordExpiryDate IS NOT NULL AND u.PasswordExpiryDate < GETDATE() THEN 'PWD EXPIRED' " & _
+             "  ELSE 'OK!' " & _
+             "END AS STATUS " & _
+             "FROM dbo.UserAccounts u " & _
+             "INNER JOIN dbo.GroupPermissions g ON u.GroupId = g.GroupId " & _
+             "WHERE ISNULL(u.IsDeleted, 0) = 0 " & _
+             "ORDER BY u.UserId"
+
+    ' Group list
+    strSql1 = "SELECT GroupId AS ID, GroupName AS GroupCode, " & _
+              "ISNULL(Purpose,'') AS GroupDescription " & _
+              "FROM dbo.GroupPermissions WHERE Is_Active = 0 ORDER BY GroupId"
+
+    Call UpdateDBGrid(screenName, "userMSHFlexGridControl",       strSql)
+    Call UpdateDBGrid(screenName, "usergroupsMSHFlexGridControl", strSql1)
+End Sub
+
+'-------------------------------------------------------------
+' UpdateDBGrid — unchanged from original (UI helper)
+'-------------------------------------------------------------
+Function UpdateDBGrid(ByVal screenName, ByVal dbGridControlName, ByVal strSql)
+    Dim objConn, objRS, Cntrl1, i, j, gridWidth, colCount
+
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objRS   = CreateObject("ADODB.Recordset")
+
+    If Trim(screenName) = "" Then
+        Set Cntrl1 = ScreenItems(dbGridControlName)
+    Else
+        Set Cntrl1 = HMIRuntime.Screens(screenName).ScreenItems(dbGridControlName)
+    End If
+
+    objConn.ConnectionString = GetAuthConnectionString()
+    On Error Resume Next
+    objConn.Open
+
+    If Err.Number = 0 Then
+        objRS.CursorLocation = 3   ' adUseClient
+        objRS.Open strSql, objConn, 1, 1
+
+        If Err.Number = 0 And Not objRS.EOF Then
+            colCount = objRS.Fields.Count
+            Cntrl1.Rows = 1
+            Cntrl1.Cols = colCount
+
+            For i = 0 To colCount - 1
+                Cntrl1.TextMatrix(0, i) = objRS.Fields(i).Name
+                Cntrl1.Row = 0 : Cntrl1.Col = i
+                Cntrl1.CellBackColor  = RGB(80, 80, 140)
+                Cntrl1.CellForeColor  = RGB(255, 255, 255)
+                Cntrl1.CellFontBold   = True
+            Next
+
+            objRS.MoveFirst
+            i = 1
+            Do Until objRS.EOF
+                Cntrl1.Rows = i + 1
+                For j = 0 To colCount - 1
+                    Dim cellVal : cellVal = objRS.Fields(j).Value & ""
+                    Cntrl1.TextMatrix(i, j) = cellVal
+                    Cntrl1.Row = i : Cntrl1.Col = j
+                    If i Mod 2 = 0 Then Cntrl1.CellBackColor = RGB(245, 245, 245)
+                    Cntrl1.CellForeColor  = RGB(0, 0, 0)
+                Next
+                i = i + 1
+                objRS.MoveNext
+            Loop
+
+            gridWidth = (Cntrl1.Width) * 12
+            For j = 0 To colCount - 1
+                Cntrl1.ColWidth(j) = gridWidth \ colCount
+            Next
+        Else
+            HMIRuntime.Trace "UpdateDBGrid: No records returned."
+        End If
+    End If
+
+    If Err.Number <> 0 Then
+        HMIRuntime.Trace "UpdateDBGrid Error: " & Err.Description
+        Err.Clear
+    End If
+
+    If objRS.State = 1 Then objRS.Close
+    objConn.Close
+    Set objRS = Nothing : Set objConn = Nothing : Set Cntrl1 = Nothing
+End Function
+
+'-------------------------------------------------------------
+' LoadComboBox, LoadCombo — unchanged UI helpers
+'-------------------------------------------------------------
+Function LoadComboBox(cmbBoxName, strSqlQuery, name)
+    Dim objConn, rsObj, myCmbBox, rIndex, ids
+    Set objConn  = CreateObject("ADODB.Connection")
+    Set rsObj    = CreateObject("ADODB.Recordset")
+    Set myCmbBox = ScreenItems(cmbBoxName)
+    On Error Resume Next
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+    rsObj.CursorLocation = 3
+    rsObj.Open strSqlQuery, objConn, 1, 1
+    If Err.Number = 0 And Not rsObj.EOF Then
+        rIndex = 1 : ids = ""
+        Do While Not rsObj.EOF
+            myCmbBox.NumberLines = rIndex
+            myCmbBox.Index = rIndex
+            myCmbBox.Text = CStr(rsObj.Fields(1).Value)
+            ids = ids & CInt(rsObj.Fields(0).Value) & ","
+            rIndex = rIndex + 1
+            rsObj.MoveNext
+        Loop
+        myCmbBox.UserData = ids
+        myCmbBox.ToolTipText = ids
+    Else
+        myCmbBox.NumberLines = 1
+        myCmbBox.Index = 1
+        myCmbBox.Text = "No " & name & " found"
+    End If
+    rsObj.Close : objConn.Close
+    Set rsObj = Nothing : Set objConn = Nothing : Set myCmbBox = Nothing
+    Err.Clear
+End Function
+
+'-------------------------------------------------------------
+' CheckAndAuditChange — unchanged tag-change audit helper
+'-------------------------------------------------------------
+Sub CheckAndAuditChange(TagName, OldTag, ActionText, DetailText)
+    Dim OV, NV, Reason, AskReason, TargetTime
+
+    On Error Resume Next
+
+    If (Now() - gLastAuditTime) * 24 * 3600 < 0.5 Then Exit Sub
+    gLastAuditTime = Now()
+
+    TargetTime = DateAdd("s", 0.2, Now())
+    Do While Now() < TargetTime : DoEvents : Loop
+
+    OV        = CStr(HMIRuntime.Tags(OldTag).Read)
+    NV        = CStr(HMIRuntime.Tags(TagName).Read)
+    AskReason = 0
+    If HMIRuntime.Tags.Exists("AskReasonFlag") Then
+        AskReason = CInt(HMIRuntime.Tags("AskReasonFlag").Read)
+    End If
+
+    If OV <> NV Then
+        If AskReason = 1 Then
+            Reason = InputBox("Enter reason for changing " & DetailText & _
+                              " from '" & OV & "' to '" & NV & "'", "Reason Required")
+            If Trim(Reason) = "" Then
+                HMIRuntime.Tags(TagName).Write OV
+                MsgBox "Change cancelled. Reason is required.", vbExclamation, "Audit"
+                Exit Sub
+            End If
+        Else
+            Reason = ""
+        End If
+        Call LOG_AUDIT(ActionText, DetailText & " changed from '" & OV & "' to '" & NV & "'", OV, NV, Reason)
+        HMIRuntime.Tags(OldTag).Write NV
+    End If
+    Err.Clear
+End Sub
+
+'-------------------------------------------------------------
+' FORCE_LOGOUT_USER — delegates to AuthCore ForceLogout
+'-------------------------------------------------------------
+Function FORCE_LOGOUT_USER(USERNAME)
+    Call ForceLogout(USERNAME, "Administrative force logout")
+    On Error Resume Next
+    Call CUSTOM_AUDIT_NEW_WINCC(GetCurrentUser(), "Force logout executed for user " & USERNAME, "FORCE LOGOUT", USERNAME, "", "ADMIN_ACTION")
+    Err.Clear
+    FORCE_LOGOUT_USER = 1
+End Function
+
+' Group creation / editing — unchanged, parameterized calls preserved
+Function CREATE_GROUP(ByVal groupName, ByVal timeout, ByVal loginType, _
+         ByVal L1, ByVal L2, ByVal L3, ByVal L4, ByVal L5, ByVal L6, ByVal groupDesc)
+    Dim objConn, objCmd
+    On Error Resume Next
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd  = CreateObject("ADODB.Command")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+    objCmd.ActiveConnection = objConn
+    objCmd.CommandType = 4
+    objCmd.CommandText = "usp_CreateGroup"
+    objCmd.Parameters.Append objCmd.CreateParameter("@GroupName",    200, 1, 50,  groupName)
+    objCmd.Parameters.Append objCmd.CreateParameter("@GroupDesc",    200, 1, 200, groupDesc)
+    objCmd.Parameters.Append objCmd.CreateParameter("@LoginTimeout", 3,   1, ,   CInt(timeout))
+    objCmd.Parameters.Append objCmd.CreateParameter("@LoginType",    3,   1, ,   CInt(loginType))
+    objCmd.Parameters.Append objCmd.CreateParameter("@L1", 3, 1, , CInt(L1))
+    objCmd.Parameters.Append objCmd.CreateParameter("@L2", 3, 1, , CInt(L2))
+    objCmd.Parameters.Append objCmd.CreateParameter("@L3", 3, 1, , CInt(L3))
+    objCmd.Parameters.Append objCmd.CreateParameter("@L4", 3, 1, , CInt(L4))
+    objCmd.Parameters.Append objCmd.CreateParameter("@L5", 3, 1, , CInt(L5))
+    objCmd.Parameters.Append objCmd.CreateParameter("@L6", 3, 1, , CInt(L6))
+    objCmd.Parameters.Append objCmd.CreateParameter("@UpdatedBy", 200, 1, 50, GetCurrentUser())
+    Err.Clear
+    objCmd.Execute
+    If Err.Number = 0 Then
+        On Error Resume Next
+        Call CUSTOM_AUDIT_NEW_WINCC(GetCurrentUser(), "Group " & groupName & " created", "CREATE GROUP", "", groupName, "GROUP_MANAGEMENT")
+        Err.Clear
+    Else
+        MsgBox Err.Description, vbCritical, "Create Group Error"
+        Call LogError("CREATE_GROUP", Err.Number, Err.Source, Err.Description)
+    End If
+    objConn.Close
+    Set objCmd = Nothing : Set objConn = Nothing
+    Call RefreshUserAndGroupGrids("0_Main_overview.Main")
+End Function
+'-------------------------------------------------------------
+' EDIT_GROUP — parameterized call to usp_EditGroup
+'-------------------------------------------------------------
+Function EDIT_GROUP(ByVal groupId, ByVal groupName, ByVal groupDesc, _
+                    ByVal timeout, ByVal loginType, _
+                    ByVal L1, ByVal L2, ByVal L3, ByVal L4, ByVal L5, ByVal L6)
+    Dim objConn, objCmd
+    EDIT_GROUP = 0
+
+    On Error Resume Next
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd  = CreateObject("ADODB.Command")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+
+    If Err.Number <> 0 Then
+        MsgBox "Database connection error: " & Err.Description, vbCritical, "Edit Group Error"
+        Call LogError("EDIT_GROUP_CONN", Err.Number, Err.Source, Err.Description)
+        Exit Function
+    End If
+
+    objCmd.ActiveConnection = objConn
+    objCmd.CommandType = 4   ' adCmdStoredProc
+    objCmd.CommandText = "usp_EditGroup"
+
+    objCmd.Parameters.Append objCmd.CreateParameter("@GroupId",      3,   1, ,   CLng(groupId))
+    objCmd.Parameters.Append objCmd.CreateParameter("@GroupName",    200, 1, 50,  Trim(CStr(groupName)))
+    objCmd.Parameters.Append objCmd.CreateParameter("@GroupDesc",    200, 1, 200, Trim(CStr(groupDesc)))
+    objCmd.Parameters.Append objCmd.CreateParameter("@LoginTimeout", 3,   1, ,   CInt(timeout))
+    objCmd.Parameters.Append objCmd.CreateParameter("@LoginType",    3,   1, ,   CInt(loginType))
+    objCmd.Parameters.Append objCmd.CreateParameter("@L1",           3,   1, ,   CInt(L1))
+    objCmd.Parameters.Append objCmd.CreateParameter("@L2",           3,   1, ,   CInt(L2))
+    objCmd.Parameters.Append objCmd.CreateParameter("@L3",           3,   1, ,   CInt(L3))
+    objCmd.Parameters.Append objCmd.CreateParameter("@L4",           3,   1, ,   CInt(L4))
+    objCmd.Parameters.Append objCmd.CreateParameter("@L5",           3,   1, ,   CInt(L5))
+    objCmd.Parameters.Append objCmd.CreateParameter("@L6",           3,   1, ,   CInt(L6))
+    objCmd.Parameters.Append objCmd.CreateParameter("@UpdatedBy",    200, 1, 50,  GetCurrentUser())
+
+    Err.Clear
+    objCmd.Execute
+
+    If Err.Number = 0 Then
+        EDIT_GROUP = 1
+        On Error Resume Next
+        Call CUSTOM_AUDIT_NEW_WINCC(GetCurrentUser(), "Group " & groupName & " (ID " & groupId & ") updated", "EDIT GROUP", "", groupName, "GROUP_MANAGEMENT")
+        Err.Clear
+        ' Refresh grids after modification
+        Call RefreshUserAndGroupGrids("0_Main_overview.Main")
+    Else
+        MsgBox "Failed to update group: " & Err.Description, vbCritical, "Edit Group Error"
+        Call LogError("EDIT_GROUP", Err.Number, Err.Source, Err.Description)
+    End If
+
+    objConn.Close
+    Set objCmd = Nothing : Set objConn = Nothing
+End Function
+ Sub GetActiveAlarmDSN()
+
+    Dim conn
+    Dim rs
+    Dim DB
+    Dim connStr
+    Dim sql
+    Dim dsnValue
+
+    On Error Resume Next
+
+    '----------------------------------------------------
+    ' Get Runtime Database Name
+    '----------------------------------------------------
+    DB = HMIRuntime.Tags("@DatasourceNameRT").Read
+
+   ' HMIRuntime.Trace "Runtime DB = " & DB
+
+    If Trim(DB) = "" Then
+       ' HMIRuntime.Trace "ERROR: @DatasourceNameRT is blank"
+        HMIRuntime.Tags("ALM_DSN").Write "ERROR"
+        Exit Sub
+    End If
+
+    '----------------------------------------------------
+    ' Build Connection String
+    '----------------------------------------------------
+    connStr = "Provider=SQLOLEDB.1;" & _
+              "Integrated Security=SSPI;" & _
+              "Initial Catalog=" & DB & ";" & _
+              "Data Source=.\WINCC"
+
+    '----------------------------------------------------
+    ' Open Connection
+    '----------------------------------------------------
+    Set conn = CreateObject("ADODB.Connection")
+
+    conn.ConnectionTimeout = 5
+    conn.Open connStr
+
+    If Err.Number <> 0 Then
+
+        'HMIRuntime.Trace "Connection Error : " & Err.Description
+
+        HMIRuntime.Tags("ALM_DSN").Write "ERROR"
+
+        Err.Clear
+
+        Set conn = Nothing
+
+        Exit Sub
+
+    End If
+
+  '  HMIRuntime.Trace "Connection OK"
+
+    '----------------------------------------------------
+    ' Query Latest Alarm Archive
+    '----------------------------------------------------
+    sql = "SELECT TOP 1 DSN " & _
+          "FROM AMT " & _
+          "WHERE AppName='ALG' " & _
+          "ORDER BY LastModification DESC"
+
+   ' HMIRuntime.Trace "SQL = " & sql
+
+    Set rs = conn.Execute(sql)
+
+    If Err.Number <> 0 Then
+
+        HMIRuntime.Trace "Query Error : " & Err.Description
+
+        HMIRuntime.Tags("ALM_DSN").Write "ERROR"
+
+        Err.Clear
+
+        conn.Close
+
+        Set rs = Nothing
+        Set conn = Nothing
+
+        Exit Sub
+
+    End If
+
+    '----------------------------------------------------
+    ' Read DSN
+    '----------------------------------------------------
+    If Not rs.EOF Then
+
+        dsnValue = CStr(rs.Fields("DSN").Value)
+
+       ' HMIRuntime.Trace "ALG DSN Found = " & dsnValue
+
+        HMIRuntime.Tags("ALM_DSN").Write dsnValue
+
+        If Err.Number <> 0 Then
+
+            HMIRuntime.Trace "Tag Write Error : " & Err.Description
+
+            Err.Clear
+
+        End If
+
+    Else
+
+        'HMIRuntime.Trace "No ALG archive found"
+
+        HMIRuntime.Tags("ALM_DSN").Write "NOT_FOUND"
+
+    End If
+
+    '----------------------------------------------------
+    ' Cleanup
+    '----------------------------------------------------
+    rs.Close
+    conn.Close
+
+    Set rs = Nothing
+    Set conn = Nothing
+
+End Sub

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Maximus.Auth.WinCC</RootNamespace>
+    <AssemblyName>Maximus.Auth.WinCC</AssemblyName>
+    <RegisterForComInterop>false</RegisterForComInterop>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Security" />
+    <Reference Include="WindowsFormsIntegration" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Maximus.Auth.Core\Maximus.Auth.Core.csproj" />
+    <ProjectReference Include="..\Maximus.Auth.Infrastructure\Maximus.Auth.Infrastructure.csproj" />
+    <ProjectReference Include="..\Maximus.Auth.Wpf\Maximus.Auth.Wpf.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Maximus.Auth.WinCC.ini">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Register-WinCC-Control.bat">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DevExpress.Win" Version="22.2.3" />
+  </ItemGroup>
+</Project>

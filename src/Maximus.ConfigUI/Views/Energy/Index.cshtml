@@ -1,0 +1,375 @@
+@using Maximus.Core.Domain.Entities
+@{
+    ViewData["Title"] = "Energy Management System (EMS)";
+    var meters = ViewBag.Meters as List<MeterMaster> ?? new List<MeterMaster>();
+    var shifts = ViewBag.Shifts as List<ShiftMaster> ?? new List<ShiftMaster>();
+    var profiles = ViewBag.Profiles as List<MeterParameterProfile> ?? new List<MeterParameterProfile>();
+    var selectedProfile = ViewBag.SelectedProfile as MeterParameterProfile;
+}
+
+<style>
+    .ems-tabs {
+        display: inline-flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px;
+        background: #e2e8f0; padding: 5px; border-radius: 10px;
+    }
+    .ems-tab-btn {
+        padding: 8px 16px; border-radius: 7px; border: none; background: transparent;
+        cursor: pointer; font-weight: 600; font-size: 13px; color: var(--slate);
+        transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .ems-tab-btn:hover { color: var(--navy); }
+    .ems-tab-btn.active {
+        background: var(--white); color: var(--navy);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+    .ems-pane { display: none; }
+    .ems-pane.active { display: block; }
+</style>
+
+<div class="actions">
+    <div>
+        <h1>Energy Management System (EMS)</h1>
+        <p class="lead" style="margin-bottom:0">Easy 3-step setup: <strong>1. Meters</strong> &rarr; <strong>2. Shifts &amp; Tariffs</strong> &rarr; <strong>3. Pick Parameters &amp; Auto-Create SQL Tables</strong>.</p>
+    </div>
+    <div>
+        <a asp-action="Analytics" class="btn btn-primary">Day-Wise &amp; Shift-Wise Analytics &rarr;</a>
+    </div>
+</div>
+
+<div class="grid" style="margin-bottom:16px">
+    <div class="stat"><div class="n">@(ViewBag.TotalMeters ?? meters.Count)</div><div class="l">Total Meters (Unlimited)</div></div>
+    <div class="stat"><div class="n">@(ViewBag.ActiveMeters ?? meters.Count(m => m.IsActive))</div><div class="l">Active Meters</div></div>
+    <div class="stat"><div class="n">@shifts.Count</div><div class="l">Shifts Defined</div></div>
+    <div class="stat"><div class="n">@profiles.Count</div><div class="l">Parameter Profiles</div></div>
+</div>
+
+<div class="ems-tabs">
+    <button type="button" class="ems-tab-btn active" onclick="showEmsTab('tabMeters', this)">1. Meter Master</button>
+    <button type="button" class="ems-tab-btn" onclick="showEmsTab('tabShifts', this)">2. Shift &amp; Tariff Master</button>
+    <button type="button" class="ems-tab-btn" onclick="showEmsTab('tabProvision', this)">3. Dynamic Parameter Profile &amp; Table Builder</button>
+</div>
+
+<!-- TAB 1: METER MASTER -->
+<div id="tabMeters" class="ems-pane active">
+    <div class="card">
+        <h2 style="margin-top:0">Meter Master (Technical Code &rarr; Actual Name, Capacity &amp; Alert Limits)</h2>
+        <form asp-action="SaveMeter" method="post" style="margin-bottom:16px">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="0" />
+            <div class="row4">
+                <div><label>Meter Code *</label><input name="meterCode" placeholder="Meter_001" required /></div>
+                <div><label>Actual Meter Name *</label><input name="actualMeterName" placeholder="Main Incomer PCC-1" required /></div>
+                <div><label>Capacity (kW)</label><input name="capacityKw" type="number" step="any" placeholder="500" /></div>
+                <div><label>Capacity (kVA)</label><input name="capacityKva" type="number" step="any" placeholder="625" /></div>
+            </div>
+            <div class="row4" style="margin-top:8px">
+                <div><label>Department</label><input name="department" placeholder="Utility / Blending" /></div>
+                <div><label>Panel Location</label><input name="panelLocation" placeholder="LT Room" /></div>
+                <div><label>Gateway IP / PLC Host</label><input name="converterIp" placeholder="192.168.1.50" /></div>
+                <div><label>Slave ID / DB No</label><input name="slaveId" type="number" min="1" max="65535" placeholder="1" /></div>
+            </div>
+            <div class="row4" style="margin-top:8px">
+                <div><label>Target SQL Table</label><input name="targetTable" placeholder="Meter_001 or Energy_Meter_Log" /></div>
+                <div>
+                    <label>Parameter Profile (Optional)</label>
+                    <select name="profileName">
+                        <option value="">— Use Provisioner Default —</option>
+                        @foreach (var p in profiles)
+                        {
+                            <option value="@p.ProfileName">@p.ProfileName</option>
+                        }
+                    </select>
+                </div>
+                <div><label>Min PF Alert</label><input name="minPowerFactor" type="number" step="0.01" value="0.90" /></div>
+                <div><label>Max Load % Alert</label><input name="maxLoadPercent" type="number" step="0.1" value="85.0" /></div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:12px;align-items:center">
+                <label style="font-weight:400"><input type="checkbox" name="isActive" value="true" checked /> Active</label>
+                <button type="submit" class="btn btn-primary">Add Meter</button>
+            </div>
+        </form>
+
+        <div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px;padding:12px 14px;background:#f8fafc;border:1px solid var(--line);border-radius:8px">
+            <form asp-action="ImportMetersCsv" method="post" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                @Html.AntiForgeryToken()
+                <strong style="font-size:13px;color:var(--navy)">Bulk CSV Import (Unlimited):</strong>
+                <input type="file" name="csvFile" accept=".csv" required style="width:auto" />
+                <button type="submit" class="btn btn-secondary btn-sm">Upload CSV</button>
+                <a asp-action="ExportMeterTemplateCsv" class="btn btn-secondary btn-sm">Download Template</a>
+            </form>
+            <form method="get" style="display:flex;gap:8px;align-items:center">
+                <input type="search" name="q" value="@ViewBag.SearchQuery" placeholder="Search meter / dept..." style="width:220px;padding:6px 10px" />
+                <button type="submit" class="btn btn-secondary btn-sm">Search</button>
+            </form>
+        </div>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Meter Code</th>
+                        <th>Actual Meter Name</th>
+                        <th>Capacity (kW / kVA)</th>
+                        <th>Department / Panel</th>
+                        <th>Host / ID</th>
+                        <th>Target Table</th>
+                        <th>Profile</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (meters.Count == 0)
+                    {
+                        <tr><td colspan="9" class="muted" style="text-align:center;padding:16px">No meters configured yet. Add a meter above or upload a CSV.</td></tr>
+                    }
+                    @foreach (var m in meters)
+                    {
+                        <tr>
+                            <td><code>@m.MeterCode</code></td>
+                            <td><strong>@m.ActualMeterName</strong></td>
+                            <td>@(m.CapacityKw?.ToString("0.##") ?? "—") / @(m.CapacityKva?.ToString("0.##") ?? "—")</td>
+                            <td class="muted">@m.Department @(string.IsNullOrEmpty(m.PanelLocation) ? "" : $"({m.PanelLocation})")</td>
+                            <td class="muted">@m.ConverterIp @(m.SlaveId.HasValue ? $"#{m.SlaveId}" : "")</td>
+                            <td><code>@(m.TargetTable ?? m.MeterCode)</code></td>
+                            <td class="muted">@(m.ProfileName ?? "Default")</td>
+                            <td><span class="badge @(m.IsActive ? "on" : "off")">@(m.IsActive ? "Active" : "Inactive")</span></td>
+                            <td>
+                                <form asp-action="DeleteMeter" method="post" style="display:inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@m.Id" />
+                                    <button type="submit" class="btn btn-danger btn-sm">&times;</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 2: SHIFT MASTER -->
+<div id="tabShifts" class="ems-pane">
+    <div class="card">
+        <h2 style="margin-top:0">Shift &amp; Tariff Master (Customer Shift Timings + Rate / CO<sub>2</sub>)</h2>
+        <form asp-action="SaveShift" method="post" style="margin-bottom:14px">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="0" />
+            <div class="row4">
+                <div><label>Shift Code *</label><input name="shiftCode" placeholder="A" required /></div>
+                <div><label>Shift Name *</label><input name="shiftName" placeholder="Morning Shift" required /></div>
+                <div><label>Start Time (HH:mm) *</label><input name="startTime" type="time" value="07:00" required /></div>
+                <div><label>End Time (HH:mm) *</label><input name="endTime" type="time" value="15:00" required /></div>
+            </div>
+            <div class="row4" style="margin-top:8px">
+                <div><label>Tariff Rate / kWh</label><input name="ratePerKwh" type="number" step="0.01" value="8.50" /></div>
+                <div><label>CO<sub>2</sub> kg / kWh</label><input name="co2KgPerKwh" type="number" step="0.01" value="0.82" /></div>
+                <div><label>Currency Symbol</label><input name="currencySymbol" value="₹" maxlength="8" /></div>
+                <div style="display:flex;align-items:flex-end;gap:12px">
+                    <label style="font-weight:400"><input type="checkbox" name="isActive" value="true" checked /> Active</label>
+                    <button type="submit" class="btn btn-primary">Add Shift</button>
+                </div>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Shift Name</th>
+                        <th>Start</th>
+                        <th>End</th>
+                        <th>Crosses Midnight</th>
+                        <th>Tariff / CO<sub>2</sub></th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (shifts.Count == 0)
+                    {
+                        <tr><td colspan="8" class="muted" style="text-align:center;padding:16px">No shifts defined yet.</td></tr>
+                    }
+                    @foreach (var s in shifts)
+                    {
+                        <tr>
+                            <td><code>@s.ShiftCode</code></td>
+                            <td><strong>@s.ShiftName</strong></td>
+                            <td>@s.StartTime.ToString(@"hh\:mm")</td>
+                            <td>@s.EndTime.ToString(@"hh\:mm")</td>
+                            <td>@(s.CrossesMidnight ? "Yes (Night)" : "No")</td>
+                            <td>@s.CurrencySymbol@s.RatePerKwh.ToString("0.##")/kWh · @s.Co2KgPerKwh.ToString("0.##") kg</td>
+                            <td><span class="badge @(s.IsActive ? "on" : "off")">@(s.IsActive ? "Active" : "Inactive")</span></td>
+                            <td>
+                                <form asp-action="DeleteShift" method="post" style="display:inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@s.Id" />
+                                    <button type="submit" class="btn btn-danger btn-sm">&times;</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 3: DYNAMIC PARAMETER PROFILE & AUTO-PROVISIONER -->
+<div id="tabProvision" class="ems-pane">
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+            <div>
+                <h2 style="margin:0">Dynamic Parameter Profile &amp; SQL Table Builder</h2>
+                <p class="hint" style="margin:2px 0 0">Pick a preset, check/customize which parameters to read and save, and 1-click auto-create Gateways, Tags, Mappings &amp; SQL Tables.</p>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="applyPreset('standard')">Standard 3-Phase (10)</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="applyPreset('minimal')">Minimal Billing (4)</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="applyPreset('advanced')">Advanced + Harmonics (17)</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="addParamRow()">+ Add Custom Parameter</button>
+            </div>
+        </div>
+
+        <div class="table-responsive" style="margin-bottom:14px">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width:55px;text-align:center">Read</th>
+                        <th>Parameter Name *</th>
+                        <th>SQL Column *</th>
+                        <th>Register / NodeId *</th>
+                        <th style="width:105px">Data Type</th>
+                        <th style="width:80px">Scale</th>
+                        <th style="width:75px;text-align:center">Log Table</th>
+                        <th style="width:140px">Daily Summary</th>
+                        <th style="width:40px"></th>
+                    </tr>
+                </thead>
+                <tbody id="paramGridBody"></tbody>
+            </table>
+        </div>
+
+        <form asp-action="SaveParameterProfile" method="post" onsubmit="syncParamJson('saveProfileJson')" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px;background:#f8fafc;border:1px solid var(--line);border-radius:6px;margin-bottom:16px">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="parametersJson" id="saveProfileJson" />
+            <strong style="font-size:13px">Save Reusable Profile:</strong>
+            <input name="profileName" value="@(selectedProfile?.ProfileName ?? "Default_3Phase_Meter")" placeholder="e.g. Selec_MFM384" style="width:220px" required />
+            <button type="submit" class="btn btn-secondary btn-sm">Save Profile</button>
+            @if (profiles.Count > 0)
+            {
+                <span class="muted" style="font-size:12px">Saved: @string.Join(", ", profiles.Select(p => p.ProfileName))</span>
+            }
+        </form>
+
+        <form asp-action="AutoProvisionFleet" method="post" onsubmit="syncParamJson('provisionRegsJson')">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="registersJson" id="provisionRegsJson" />
+            <div class="row4">
+                <div>
+                    <label>Meter Source Protocol</label>
+                    <select name="protocol">
+                        <option value="ModbusRtu" selected>Modbus RTU-over-TCP (RS-485 Gateway)</option>
+                        <option value="ModbusTcp">Modbus TCP Gateway</option>
+                        <option value="S7">Siemens S7 PLC (ISO-on-TCP)</option>
+                        <option value="Ua">OPC UA Server</option>
+                        <option value="Da">OPC DA Server (COM / WinCC)</option>
+                    </select>
+                </div>
+                <div><label>Gateway TCP Port</label><input name="port" type="number" value="502" min="1" max="65535" /></div>
+                <div>
+                    <label>Float Word Order</label>
+                    <select name="wordOrder">
+                        <option value="cdab" selected>CDAB (Word-Swapped / Schneider / Selec)</option>
+                        <option value="abcd">ABCD (Big Endian)</option>
+                        <option value="dcba">DCBA (Little Endian)</option>
+                    </select>
+                </div>
+                <div><label>Log Interval (ms)</label><input name="logIntervalMs" type="number" value="60000" min="1000" /></div>
+            </div>
+            <div class="row4" style="margin-top:8px">
+                <div><label>Poll Interval (ms)</label><input name="pollIntervalMs" type="number" value="5000" min="500" /></div>
+                <div><label>Shared Table (if not per-meter)</label><input name="sharedLogTable" value="Energy_Meter_Log" /></div>
+                <div style="display:flex;align-items:flex-end;gap:12px">
+                    <label style="font-weight:400"><input type="checkbox" name="usePerMeterTable" value="true" checked /> Separate Table Per Meter</label>
+                </div>
+                <div style="display:flex;align-items:flex-end;gap:12px">
+                    <label style="font-weight:400"><input type="checkbox" name="createDailySummary" value="true" checked /> Create Daily Summary</label>
+                </div>
+            </div>
+            <div style="margin-top:12px;display:flex;gap:14px;align-items:center">
+                <label style="font-weight:400"><input type="checkbox" name="provisionSqlTablesNow" value="true" checked /> Auto-Create / Update SQL Tables Now</label>
+                <button type="submit" class="btn btn-primary">Auto-Provision Gateways, Tags, Mappings &amp; Create Tables</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function showEmsTab(id, btn) {
+        document.querySelectorAll('.ems-pane').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.ems-tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        btn.classList.add('active');
+    }
+
+    const presets = {
+        standard: @Html.Raw(ViewBag.StandardPresetJson ?? "[]"),
+        minimal: @Html.Raw(ViewBag.MinimalPresetJson ?? "[]"),
+        advanced: @Html.Raw(ViewBag.AdvancedPresetJson ?? "[]")
+    };
+    let paramRows = @Html.Raw(ViewBag.InitialRegistersJson ?? "[]");
+
+    function applyPreset(key) {
+        paramRows = JSON.parse(JSON.stringify(presets[key] || []));
+        renderParamGrid();
+    }
+
+    function addParamRow() {
+        paramRows.push({
+            ParameterName: 'Custom_Param',
+            TargetColumn: 'Custom_Param',
+            RegisterAddress: 'HR:3040',
+            DataType: 'Float',
+            Scale: 1.0,
+            IncludeInLog: true,
+            DailyAggregate: 'None',
+            Enabled: true
+        });
+        renderParamGrid();
+    }
+
+    function removeParamRow(idx) {
+        paramRows.splice(idx, 1);
+        renderParamGrid();
+    }
+
+    function renderParamGrid() {
+        const tbody = document.getElementById('paramGridBody');
+        const types = ['Float', 'Double', 'Int32', 'Int16', 'String'];
+        const aggs = ['None', 'First', 'Last', 'Avg', 'Min', 'Max', 'StartEnd'];
+        tbody.innerHTML = paramRows.map((r, i) => `
+            <tr>
+                <td style="text-align:center"><input type="checkbox" ${r.Enabled !== false ? 'checked' : ''} onchange="paramRows[${i}].Enabled=this.checked" /></td>
+                <td><input type="text" value="${(r.ParameterName||'').replace(/"/g,'&quot;')}" oninput="paramRows[${i}].ParameterName=this.value" style="width:100%;padding:4px 6px" /></td>
+                <td><input type="text" value="${(r.TargetColumn||'').replace(/"/g,'&quot;')}" oninput="paramRows[${i}].TargetColumn=this.value" style="width:100%;padding:4px 6px" /></td>
+                <td><input type="text" value="${(r.RegisterAddress||'').replace(/"/g,'&quot;')}" oninput="paramRows[${i}].RegisterAddress=this.value" style="width:100%;padding:4px 6px" /></td>
+                <td><select onchange="paramRows[${i}].DataType=this.value">${types.map(t => `<option value="${t}" ${r.DataType===t?'selected':''}>${t}</option>`).join('')}</select></td>
+                <td><input type="number" step="any" value="${r.Scale ?? 1.0}" onchange="paramRows[${i}].Scale=parseFloat(this.value)||1.0" style="width:75px;padding:4px 6px" /></td>
+                <td style="text-align:center"><input type="checkbox" ${r.IncludeInLog !== false ? 'checked' : ''} onchange="paramRows[${i}].IncludeInLog=this.checked" /></td>
+                <td><select onchange="paramRows[${i}].DailyAggregate=this.value">${aggs.map(a => `<option value="${a}" ${(r.DailyAggregate||'None')===a?'selected':''}>${a === 'StartEnd' ? 'Start + End (kWh)' : a}</option>`).join('')}</select></td>
+                <td><button type="button" class="btn btn-danger btn-sm" onclick="removeParamRow(${i})">&times;</button></td>
+            </tr>
+        `).join('');
+    }
+
+    function syncParamJson(inputId) {
+        document.getElementById(inputId).value = JSON.stringify(paramRows);
+    }
+
+    renderParamGrid();
+</script>
+}

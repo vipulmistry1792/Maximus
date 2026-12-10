@@ -1,0 +1,352 @@
+@{
+    ViewData["Title"] = "Live Monitor";
+    var servers = ViewBag.Servers as List<string> ?? new List<string>();
+}
+
+<div class="actions" style="flex-wrap:wrap; gap:12px;">
+    <div>
+        <h1>Live Values &amp; Device Status</h1>
+        <p class="lead" style="margin-bottom:0;">Real-time PLC connection health and latest tag values (auto-refreshes every 2 seconds).</p>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <span id="liveSourceBadge" class="badge off">Connecting...</span>
+        <select id="refreshRate" style="width:auto;">
+            <option value="stream" selected>Live Stream (SSE)</option>
+            <option value="1000">1s Poll</option>
+            <option value="2000">2s Poll</option>
+            <option value="5000">5s Poll</option>
+        </select>
+        <button type="button" id="btnToggleLive" class="btn btn-secondary">⏸ Pause</button>
+        <button type="button" id="btnRefreshNow" class="btn btn-primary">↻ Refresh Now</button>
+    </div>
+</div>
+
+<div class="grid" style="margin-bottom:16px;">
+    <div class="stat"><div class="n" id="statDevicesOnline">0 / 0</div><div class="l">Devices Online</div></div>
+    <div class="stat"><div class="n" id="statHaRole" style="font-size:18px; padding-top:8px;">—</div><div class="l">Worker HA Role</div></div>
+    <div class="stat"><div class="n" id="statTagCount">0</div><div class="l">Live Tags Shown</div></div>
+    <div class="stat"><div class="n" id="statQueueDepth">0</div><div class="l">Queue Depth</div></div>
+    <div class="stat"><div class="n" id="statDropped">0</div><div class="l">Dropped Readings</div></div>
+    <div class="stat"><div class="n" id="statUpdated" style="font-size:18px; padding-top:8px;">—</div><div class="l">Last Updated</div></div>
+</div>
+
+<div class="card">
+    <h2 style="margin-top:0;">Device / PLC Live Status</h2>
+    <div id="deviceStatusGrid" class="step-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));">
+        <div class="muted">Loading device status...</div>
+    </div>
+</div>
+
+<div class="card" style="padding:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <input type="text" id="liveSearch" placeholder="Filter by tag name or server ID (press / to focus)..." style="flex:2; min-width:220px;" />
+    <select id="liveServerFilter" style="flex:1; min-width:150px;">
+        <option value="">All Devices / Servers</option>
+        @foreach (var s in servers)
+        {
+            <option value="@s">@s</option>
+        }
+    </select>
+    <select id="liveQualityFilter" style="width:150px;">
+        <option value="">All Quality</option>
+        <option value="Good">Good Only</option>
+        <option value="Bad">Bad / Uncertain</option>
+    </select>
+</div>
+
+<div class="table-responsive">
+    <table class="sticky-table">
+        <thead>
+            <tr>
+                <th>Server / Device</th>
+                <th>Tag Name</th>
+                <th>Live Value</th>
+                <th>Type</th>
+                <th>Quality</th>
+                <th>Protocol Status</th>
+                <th>Timestamp</th>
+            </tr>
+        </thead>
+        <tbody id="liveTagsBody">
+            <tr><td colspan="7" class="muted" style="text-align:center; padding:20px;">Loading live values...</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="card" style="margin-top:18px;">
+    <h2 style="margin-top:0;">Mapping Trigger Diagnostics (Last Decision per RowGroup)</h2>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>RowGroup</th>
+                    <th>Target Table</th>
+                    <th>Trigger</th>
+                    <th>Last Decision</th>
+                    <th>Fires</th>
+                    <th>Skips</th>
+                    <th>Last Fired</th>
+                    <th>Last Evaluated</th>
+                </tr>
+            </thead>
+            <tbody id="triggerDiagBody">
+                <tr><td colspan="8" class="muted" style="text-align:center;padding:12px;">Waiting for Worker diagnostics...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    let paused = false;
+    let timer = null;
+    let evtSource = null;
+
+    function badgeStyle(status) {
+        const s = (status || '').toLowerCase();
+        if (s === 'online' || s === 'good') return 'on';
+        if (s === 'degraded' || s === 'connecting' || s === 'uncertain') return 'h';
+        if (s === 'faulted' || s === 'bad') return 'hh';
+        return 'off';
+    }
+
+    function fmtTime(iso) {
+        if (!iso) return '—';
+        try { return new Date(iso).toLocaleTimeString(); } catch { return iso; }
+    }
+
+    async function loadSnapshot() {
+        if (paused) return;
+        const q = document.getElementById('liveSearch').value.trim();
+        const srv = document.getElementById('liveServerFilter').value;
+        const qual = document.getElementById('liveQualityFilter').value;
+
+        const params = new URLSearchParams();
+        if (q) params.set('q', q);
+        if (srv) params.set('serverId', srv);
+        if (qual) params.set('quality', qual);
+
+        try {
+            const resp = await fetch('@Url.Action("Snapshot", "LiveMonitor")?' + params.toString(), {
+                headers: { 'Accept': 'application/json' }
+            });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+            applySnapshotData(data);
+        } catch (err) {
+            const srcBadge = document.getElementById('liveSourceBadge');
+            srcBadge.className = 'badge hh';
+            srcBadge.textContent = 'Snapshot Error';
+        }
+    }
+
+    function applySnapshotData(data) {
+        if (paused || !data) return;
+        try {
+            const srcBadge = document.getElementById('liveSourceBadge');
+            if (data.workerOnline) {
+                srcBadge.className = 'badge on';
+                srcBadge.textContent = evtSource ? '● Live SSE Stream' : '● Worker Live';
+            } else {
+                srcBadge.className = 'badge h';
+                srcBadge.textContent = 'Worker Offline (SQL Archive Fallback)';
+            }
+
+            const haEl = document.getElementById('statHaRole');
+            if (haEl) {
+                const role = data.haRole || (data.workerOnline ? 'Standalone' : 'Offline');
+                haEl.textContent = data.nodeId ? `${role} (${data.nodeId})` : role;
+            }
+
+            const devices = data.devices || [];
+            const onlineCount = devices.filter(d => (d.status || '').toLowerCase() === 'online').length;
+            document.getElementById('statDevicesOnline').textContent = `${onlineCount} / ${devices.length}`;
+            document.getElementById('statTagCount').textContent = (data.tags || []).length;
+            document.getElementById('statQueueDepth').textContent = data.queueDepth ?? 0;
+            document.getElementById('statDropped').textContent = data.droppedReadings ?? 0;
+            document.getElementById('statUpdated').textContent = new Date().toLocaleTimeString();
+
+            const grid = document.getElementById('deviceStatusGrid');
+            grid.innerHTML = '';
+            if (devices.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'muted';
+                empty.textContent = 'No active servers reported yet.';
+                grid.appendChild(empty);
+            } else {
+                devices.forEach(d => {
+                    const card = document.createElement('div');
+                    card.className = 'step-card ' + ((d.status || '').toLowerCase() === 'online' ? 'done' : '');
+                    const top = document.createElement('div');
+                    top.className = 'step-num';
+                    const nameSpan = document.createElement('strong');
+                    nameSpan.style.fontSize = '13px';
+                    nameSpan.textContent = d.serverId;
+                    const st = document.createElement('span');
+                    st.className = 'badge ' + badgeStyle(d.status);
+                    st.textContent = d.status;
+                    top.appendChild(nameSpan);
+                    top.appendChild(st);
+
+                    const meta = document.createElement('div');
+                    meta.className = 'muted';
+                    meta.style.fontSize = '12px';
+                    meta.textContent = 'Last seen: ' + fmtTime(d.lastSeenUtc);
+                    card.appendChild(top);
+                    card.appendChild(meta);
+                    grid.appendChild(card);
+                });
+            }
+
+            const tbody = document.getElementById('liveTagsBody');
+            tbody.innerHTML = '';
+            const tags = data.tags || [];
+            if (tags.length === 0) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = 7;
+                td.className = 'muted';
+                td.style.textAlign = 'center';
+                td.style.padding = '20px';
+                td.textContent = data.workerOnline
+                    ? 'Connected to Worker, waiting for first tag readings matching filters.'
+                    : 'Maximus.Worker is not running locally and no TagHistory rows match filters.';
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+            } else {
+                tags.forEach(t => {
+                    const tr = document.createElement('tr');
+
+                    const tdSrv = document.createElement('td');
+                    const strongSrv = document.createElement('strong');
+                    strongSrv.textContent = t.serverId;
+                    tdSrv.appendChild(strongSrv);
+                    if (t.deviceId && t.deviceId !== t.serverId) {
+                        const sub = document.createElement('div');
+                        sub.className = 'muted';
+                        sub.textContent = t.deviceId;
+                        tdSrv.appendChild(sub);
+                    }
+
+                    const tdTag = document.createElement('td');
+                    const codeTag = document.createElement('code');
+                    codeTag.textContent = t.tagName;
+                    tdTag.appendChild(codeTag);
+
+                    const tdVal = document.createElement('td');
+                    tdVal.style.fontWeight = '700';
+                    tdVal.style.fontFamily = 'Consolas, monospace';
+                    tdVal.textContent = t.value;
+
+                    const tdType = document.createElement('td');
+                    tdType.className = 'muted';
+                    tdType.textContent = t.dataType;
+
+                    const tdQual = document.createElement('td');
+                    const qBadge = document.createElement('span');
+                    qBadge.className = 'badge ' + badgeStyle(t.quality);
+                    qBadge.textContent = t.quality;
+                    tdQual.appendChild(qBadge);
+
+                    const tdStat = document.createElement('td');
+                    tdStat.className = 'muted';
+                    tdStat.textContent = t.status;
+
+                    const tdTs = document.createElement('td');
+                    tdTs.className = 'muted';
+                    tdTs.textContent = fmtTime(t.sourceTimestampUtc);
+
+                    tr.append(tdSrv, tdTag, tdVal, tdType, tdQual, tdStat, tdTs);
+                    tbody.appendChild(tr);
+                });
+            }
+
+            const diagBody = document.getElementById('triggerDiagBody');
+            if (diagBody) {
+                const diags = data.triggerDiagnostics || [];
+                diagBody.innerHTML = '';
+                if (diags.length === 0) {
+                    diagBody.innerHTML = '<tr><td colspan="8" class="muted" style="text-align:center;padding:12px;">No trigger evaluations recorded yet.</td></tr>';
+                } else {
+                    diags.forEach(d => {
+                        const tr = document.createElement('tr');
+                        const isFired = (d.lastSkipReason === 'fired' || d.lastSkipReason === 'heartbeat');
+                        const badgeCls = isFired ? 'on' : (d.lastSkipReason === 'dwell-waiting' || d.lastSkipReason === 'interval-waiting' ? 'h' : 'off');
+                        tr.innerHTML = `
+                            <td><code>${(d.groupKey || '').replace(/</g, '&lt;')}</code></td>
+                            <td>${(d.targetTable || '').replace(/</g, '&lt;')}</td>
+                            <td><span class="badge proto">${(d.trigger || '').replace(/</g, '&lt;')}</span></td>
+                            <td><span class="badge ${badgeCls}">${(d.lastSkipReason || '').replace(/</g, '&lt;')}</span></td>
+                            <td><strong>${d.fireCount ?? 0}</strong></td>
+                            <td class="muted">${d.skipCount ?? 0}</td>
+                            <td class="muted">${fmtTime(d.lastFiredUtc)}</td>
+                            <td class="muted">${fmtTime(d.lastEvaluatedUtc)}</td>
+                        `;
+                        diagBody.appendChild(tr);
+                    });
+                }
+            }
+        } catch (err) {
+            const srcBadge = document.getElementById('liveSourceBadge');
+            srcBadge.className = 'badge hh';
+            srcBadge.textContent = 'Render Error';
+        }
+    }
+
+    function stopTransport() {
+        if (timer) { clearInterval(timer); timer = null; }
+        if (evtSource) { evtSource.close(); evtSource = null; }
+    }
+
+    function startTransport() {
+        stopTransport();
+        if (paused) return;
+        const mode = document.getElementById('refreshRate').value;
+        if (mode === 'stream' && typeof EventSource !== 'undefined') {
+            const params = new URLSearchParams();
+            const q = document.getElementById('liveSearch').value.trim();
+            const srv = document.getElementById('liveServerFilter').value;
+            const qual = document.getElementById('liveQualityFilter').value;
+            if (q) params.set('q', q);
+            if (srv) params.set('serverId', srv);
+            if (qual) params.set('quality', qual);
+
+            evtSource = new EventSource('@Url.Action("Stream", "LiveMonitor")?' + params.toString());
+            evtSource.onmessage = function (ev) {
+                try { applySnapshotData(JSON.parse(ev.data)); } catch { }
+            };
+            evtSource.onerror = function () {
+                stopTransport();
+                loadSnapshot();
+                timer = setInterval(loadSnapshot, 2000);
+            };
+        } else {
+            const ms = parseInt(mode, 10) || 2000;
+            loadSnapshot();
+            timer = setInterval(loadSnapshot, ms);
+        }
+    }
+
+    document.getElementById('btnToggleLive').addEventListener('click', function () {
+        paused = !paused;
+        this.textContent = paused ? '▶ Resume' : '⏸ Pause';
+        if (paused) stopTransport(); else startTransport();
+    });
+    document.getElementById('btnRefreshNow').addEventListener('click', loadSnapshot);
+    document.getElementById('refreshRate').addEventListener('change', startTransport);
+    document.getElementById('liveSearch').addEventListener('input', startTransport);
+    document.getElementById('liveServerFilter').addEventListener('change', startTransport);
+    document.getElementById('liveQualityFilter').addEventListener('change', startTransport);
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+            e.preventDefault();
+            const box = document.getElementById('liveSearch');
+            if (box) { box.focus(); box.select(); }
+        }
+    });
+
+    startTransport();
+})();
+</script>
+}

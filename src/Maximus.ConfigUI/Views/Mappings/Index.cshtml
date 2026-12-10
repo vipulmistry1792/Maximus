@@ -1,0 +1,163 @@
+@model List<TagWriteMapping>
+@{
+    ViewData["Title"] = "Data Mapping";
+    var tables = ViewBag.Tables    as List<string> ?? new();
+    var groups = ViewBag.Groups    as List<string> ?? new();
+    var trigs  = ViewBag.TriggersF as List<string> ?? new();
+    var ops    = ViewBag.OpsF      as List<string> ?? new();
+    int issueCount = ViewBag.IssueCount ?? 0;
+    bool issues = ViewBag.FIssues ?? false;
+}
+<div class="actions">
+    <div>
+        <h1>Data Mapping</h1>
+        <p class="lead">Which tag value is written into which table &amp; column — as an INSERT, UPDATE or UPSERT.</p>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+        <a class="btn btn-primary" asp-action="Batch" style="display:inline-flex;align-items:center;gap:6px">
+            Batch Map Tags
+        </a>
+        <a class="btn btn-secondary" asp-action="Create">Add single mapping</a>
+        <a class="btn btn-secondary" asp-action="Validate" title="Run cross-mapping validation check">Validate All</a>
+    </div>
+</div>
+
+@if (issueCount > 0)
+{
+    <div class="alert err" style="display:flex;justify-content:space-between;align-items:center">
+        <span><strong>@issueCount mapping(s) have a broken source tag.</strong> The tag is missing from Tag Master, or exists but is not enabled for acquisition — these write <code>NULL</code> silently.</span>
+        <a class="btn btn-danger btn-sm" asp-action="Index" asp-route-issues="true">Show them</a>
+    </div>
+}
+
+<form method="get" class="card" style="padding:14px">
+    <div class="row4">
+        <div>
+            <label>Target table</label>
+            <select name="table" onchange="this.form.submit()">
+                <option value="">All tables</option>
+                @foreach (var t in tables) { <option value="@t" selected="@(ViewBag.FTable as string == t)">@t</option> }
+            </select>
+        </div>
+        <div>
+            <label>Trigger</label>
+            <select name="trigger" onchange="this.form.submit()">
+                <option value="">All triggers</option>
+                @foreach (var t in trigs) { <option value="@t" selected="@(ViewBag.FTrigger as string == t)">@t</option> }
+            </select>
+        </div>
+        <div>
+            <label>Operation</label>
+            <select name="op" onchange="this.form.submit()">
+                <option value="">All</option>
+                @foreach (var o in ops) { <option value="@o" selected="@(ViewBag.FOp as string == o)">@o</option> }
+            </select>
+        </div>
+        <div>
+            <label>Row group</label>
+            <select name="group" onchange="this.form.submit()">
+                <option value="">All groups</option>
+                @foreach (var g in groups) { <option value="@g" selected="@(ViewBag.FGroup as string == g)">@g</option> }
+            </select>
+        </div>
+    </div>
+    <div class="row">
+        <div>
+            <label>Search</label>
+            <input type="text" name="q" value="@ViewBag.FQ" placeholder="name, tag, column or key…" />
+        </div>
+        <div style="display:flex;align-items:flex-end;gap:8px">
+            <button class="btn btn-primary" type="submit">Filter</button>
+            <a class="btn btn-secondary" asp-action="Index">Clear</a>
+        </div>
+    </div>
+</form>
+
+<p class="muted">
+@if (issues) { <strong>Showing broken mappings only.</strong> }
+else { <text>@ViewBag.Total mapping(s) · page @ViewBag.Page of @ViewBag.Pages</text> }
+</p>
+
+<div class="table-responsive">
+<table>
+    <thead>
+    <tr><th>Source</th><th>&rarr; Target</th><th>Op</th><th>Trigger</th><th>Agg</th><th>Row group</th><th>Key</th><th>Guard</th><th></th></tr>
+    </thead>
+    <tbody>
+    @foreach (var m in Model)
+    {
+        <tr>
+            <td>
+                @if (m.SourceType == "Tag") { <strong>@m.TagKey</strong> }
+                else
+                {
+                    <span class="badge proto">@m.SourceType</span>
+                    @if (!string.IsNullOrEmpty(m.ConstantValue)) { <text>&nbsp;</text><code>@m.ConstantValue</code> }
+                }
+                <div class="muted">@m.Name</div>
+            </td>
+            <td><code>@m.TargetTable.@m.TargetColumn</code></td>
+            <td>
+                <span class="badge proto">@m.Operation</span>
+                @if (m.Operation == "Upsert" || !string.IsNullOrEmpty(m.IdempotencyColumns))
+                {
+                    <span class="badge" style="background:#0288d1;color:white;font-size:0.75rem;margin-left:2px;" title="Redundancy / Idempotent Duplicate Guard Active">Idempotent</span>
+                }
+            </td>
+            <td>
+                @m.Trigger
+                @if (m.Trigger == "OnInterval")
+                {
+                    <div class="muted">@(string.IsNullOrEmpty(m.IntervalTagKey) ? $"{m.IntervalMs} ms" : m.IntervalTagKey)</div>
+                    @if (!string.IsNullOrEmpty(m.EnableTagKey))
+                    {
+                        <div class="muted">gated by <code>@m.EnableTagKey</code></div>
+                    }
+                }
+                else if (m.Trigger == "OnChange")
+                {
+                    <div class="muted">
+                        @if (!string.IsNullOrEmpty(m.TriggerTagKey)) { <text>@m.TriggerTagKey </text> }
+                        <span class="badge off" style="font-size:10px">@(string.IsNullOrWhiteSpace(m.TriggerEdgeMode) ? "AnyChange" : m.TriggerEdgeMode)</span>
+                    </div>
+                    @if (!string.IsNullOrEmpty(m.EnableTagKey))
+                    {
+                        <div class="muted">gated by <code>@m.EnableTagKey</code>@(m.EnableTagValue.HasValue ? $" = {m.EnableTagValue.Value}" : "")</div>
+                    }
+                }
+                else if (!string.IsNullOrEmpty(m.TriggerTagKey))
+                {
+                    <div class="muted">@m.TriggerTagKey <span class="badge off" style="font-size:10px">@(string.IsNullOrWhiteSpace(m.TriggerEdgeMode) ? "Rising" : m.TriggerEdgeMode)</span></div>
+                }
+            </td>
+            <td>@m.Aggregate</td>
+            <td class="muted">@(m.RowGroup ?? "—")</td>
+            <td class="muted">@(string.IsNullOrEmpty(m.KeyColumn) ? "—" : m.KeyColumn)</td>
+            <td class="muted">@(string.IsNullOrEmpty(m.IdempotencyColumns) ? "—" : m.IdempotencyColumns)</td>
+            <td>
+                <a class="btn btn-secondary btn-sm" asp-action="Edit" asp-route-id="@m.Id">Edit</a>
+                <form class="inline" asp-action="Delete" asp-route-id="@m.Id" method="post" onsubmit="return confirm('Delete this mapping?');">
+                    @Html.AntiForgeryToken()
+                    <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                </form>
+            </td>
+        </tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="9" class="muted" style="text-align:center;padding:24px;">No mappings match this filter.</td></tr> }
+    </tbody>
+</table>
+</div>
+
+@if (!issues && (int)ViewBag.Pages > 1)
+{
+    <div style="margin-top:16px;display:flex;gap:6px;flex-wrap:wrap">
+        @for (int p = 1; p <= (int)ViewBag.Pages; p++)
+        {
+            var cls = p == (int)ViewBag.Page ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+            <a class="@cls" asp-action="Index" asp-route-page="@p"
+               asp-route-table="@ViewBag.FTable" asp-route-trigger="@ViewBag.FTrigger"
+               asp-route-op="@ViewBag.FOp" asp-route-group="@ViewBag.FGroup"
+               asp-route-q="@ViewBag.FQ">@p</a>
+        }
+    </div>
+}

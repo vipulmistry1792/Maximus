@@ -1,0 +1,245 @@
+<?xml version="1.0" standalone="yes"?>
+<!--
+  BatchReportDataSet.xsd — the Crystal Reports binding contract for the CCS batch record.
+
+  Add this file to the Crystal designer as:
+      Database Expert > Create New Connection > ADO.NET (XML)
+      File Path     : this .xsd
+      Data Set Name : a {Recipe}_{BatchId}_{stamp}.xml exported from the application
+
+  Every detail table always carries at least one row. When a section had no data,
+  that row has IsPlaceholder = true and every other column null, so the section
+  still prints its title, its column headers and one "no data" line. Suppress the
+  details section on {Table.IsPlaceholder} and show the notice on its inverse.
+  See docs/04-Crystal-Reports-Integration.md.
+
+  Regenerate with "Batch Reports > Export Schema" after any schema change, then run
+  Database > Verify Database in the designer. Adding columns is backward compatible;
+  renaming or removing them is not.
+-->
+<xs:schema id="BatchReportDataSet" targetNamespace="http://velox.local/ccs/batchreport.xsd" xmlns:mstns="http://velox.local/ccs/batchreport.xsd" xmlns="http://velox.local/ccs/batchreport.xsd" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata" attributeFormDefault="qualified" elementFormDefault="qualified">
+  <xs:element name="BatchReportDataSet" msdata:IsDataSet="true" msdata:Locale="">
+    <xs:complexType>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="BatchHeader">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="BatchId" type="xs:string" minOccurs="0" />
+              <xs:element name="RecipeType" type="xs:string" minOccurs="0" />
+              <xs:element name="ReportType" type="xs:string" minOccurs="0" />
+              <xs:element name="RecipeName" type="xs:string" minOccurs="0" />
+              <xs:element name="ProductName" type="xs:string" minOccurs="0" />
+              <xs:element name="BatchNo" type="xs:int" minOccurs="0" />
+              <xs:element name="LotNo" type="xs:double" minOccurs="0" />
+              <xs:element name="ChargeNo" type="xs:double" minOccurs="0" />
+              <xs:element name="StartTime" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="EndTime" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="StartTimeText" type="xs:string" minOccurs="0" />
+              <xs:element name="EndTimeText" type="xs:string" minOccurs="0" />
+              <xs:element name="Duration" type="xs:string" minOccurs="0" />
+              <xs:element name="ExecStatus" type="xs:string" minOccurs="0" />
+              <xs:element name="AlarmStatus" type="xs:string" minOccurs="0" />
+              <xs:element name="ReportStatus" type="xs:string" minOccurs="0" />
+              <xs:element name="StartUser" type="xs:string" minOccurs="0" />
+              <xs:element name="StartUserCaption" type="xs:string" minOccurs="0" />
+              <xs:element name="PrintedBy" type="xs:string" minOccurs="0" />
+              <xs:element name="PrintDate" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="PrintDateText" type="xs:string" minOccurs="0" />
+              <xs:element name="CheckedBy" type="xs:string" minOccurs="0" />
+              <xs:element name="CheckedDate" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="CheckedDateText" type="xs:string" minOccurs="0" />
+              <xs:element name="ApprovedBy" type="xs:string" minOccurs="0" />
+              <xs:element name="ApprovedDate" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="ApprovedDateText" type="xs:string" minOccurs="0" />
+              <xs:element name="CompanyName" type="xs:string" minOccurs="0" />
+              <xs:element name="EquipmentName" type="xs:string" minOccurs="0" />
+              <xs:element name="MachineModel" type="xs:string" minOccurs="0" />
+              <xs:element name="ModelCaption" type="xs:string" minOccurs="0" />
+              <xs:element name="SerialNumber" type="xs:string" minOccurs="0" />
+              <xs:element name="SystemName" type="xs:string" minOccurs="0" />
+              <xs:element name="SiteName" type="xs:string" minOccurs="0" />
+              <xs:element name="ReportTitle" type="xs:string" minOccurs="0" />
+              <xs:element name="TemperatureUnits" type="xs:string" minOccurs="0" />
+              <xs:element name="PressureUnits" type="xs:string" minOccurs="0" />
+              <xs:element name="FlowUnits" type="xs:string" minOccurs="0" />
+              <xs:element name="DurationUnits" type="xs:string" minOccurs="0" />
+              <xs:element name="ProcessDataCount" type="xs:int" minOccurs="0" />
+              <xs:element name="SetpointCount" type="xs:int" minOccurs="0" />
+              <xs:element name="ParameterCount" type="xs:int" minOccurs="0" />
+              <xs:element name="PhaseCount" type="xs:int" minOccurs="0" />
+              <xs:element name="AlarmCount" type="xs:int" minOccurs="0" />
+              <xs:element name="AuditCount" type="xs:int" minOccurs="0" />
+              <xs:element name="TrendSeriesCount" type="xs:int" minOccurs="0" />
+              <xs:element name="TrendPointCount" type="xs:int" minOccurs="0" />
+              <xs:element name="AlarmSource" type="xs:string" minOccurs="0" />
+              <xs:element name="AlarmWindowText" type="xs:string" minOccurs="0" />
+              <xs:element name="AlarmOffsetMinutes" type="xs:int" minOccurs="0" />
+              <xs:element name="AuditSource" type="xs:string" minOccurs="0" />
+              <xs:element name="AuditWindowText" type="xs:string" minOccurs="0" />
+              <xs:element name="AuditOffsetMinutes" type="xs:int" minOccurs="0" />
+              <xs:element name="HasExternalRow" type="xs:boolean" minOccurs="0" />
+              <xs:element name="GeneratedBy" type="xs:string" minOccurs="0" />
+              <xs:element name="GeneratedOn" type="xs:dateTime" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="ProcessData">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Sr" type="xs:int" minOccurs="0" />
+              <xs:element name="BatchId" type="xs:string" minOccurs="0" />
+              <xs:element name="IsPlaceholder" type="xs:boolean" default="false" minOccurs="0" />
+              <xs:element name="Mode" type="xs:string" minOccurs="0" />
+              <xs:element name="DevicePath" type="xs:string" minOccurs="0" />
+              <xs:element name="StartTime" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="StartTimeText" type="xs:string" minOccurs="0" />
+              <xs:element name="Minimum" type="xs:double" minOccurs="0" />
+              <xs:element name="Maximum" type="xs:double" minOccurs="0" />
+              <xs:element name="Average" type="xs:double" minOccurs="0" />
+              <xs:element name="MinimumText" type="xs:string" minOccurs="0" />
+              <xs:element name="MaximumText" type="xs:string" minOccurs="0" />
+              <xs:element name="AverageText" type="xs:string" minOccurs="0" />
+              <xs:element name="Units" type="xs:string" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="Setpoints">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Sr" type="xs:int" minOccurs="0" />
+              <xs:element name="BatchId" type="xs:string" minOccurs="0" />
+              <xs:element name="IsPlaceholder" type="xs:boolean" default="false" minOccurs="0" />
+              <xs:element name="Phase" type="xs:string" minOccurs="0" />
+              <xs:element name="Label" type="xs:string" minOccurs="0" />
+              <xs:element name="Value" type="xs:string" minOccurs="0" />
+              <xs:element name="Group" type="xs:string" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="Parameters">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Sr" type="xs:int" minOccurs="0" />
+              <xs:element name="BatchId" type="xs:string" minOccurs="0" />
+              <xs:element name="IsPlaceholder" type="xs:boolean" default="false" minOccurs="0" />
+              <xs:element name="Phase" type="xs:string" minOccurs="0" />
+              <xs:element name="Name" type="xs:string" minOccurs="0" />
+              <xs:element name="Units" type="xs:string" minOccurs="0" />
+              <xs:element name="SetPoint" type="xs:double" minOccurs="0" />
+              <xs:element name="LowLow" type="xs:double" minOccurs="0" />
+              <xs:element name="Low" type="xs:double" minOccurs="0" />
+              <xs:element name="High" type="xs:double" minOccurs="0" />
+              <xs:element name="HighHigh" type="xs:double" minOccurs="0" />
+              <xs:element name="Minimum" type="xs:double" minOccurs="0" />
+              <xs:element name="Maximum" type="xs:double" minOccurs="0" />
+              <xs:element name="Average" type="xs:double" minOccurs="0" />
+              <xs:element name="OutOfLimits" type="xs:boolean" default="false" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="Phases">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Sr" type="xs:int" minOccurs="0" />
+              <xs:element name="BatchId" type="xs:string" minOccurs="0" />
+              <xs:element name="IsPlaceholder" type="xs:boolean" default="false" minOccurs="0" />
+              <xs:element name="Name" type="xs:string" minOccurs="0" />
+              <xs:element name="StartTime" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="EndTime" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="StartTimeText" type="xs:string" minOccurs="0" />
+              <xs:element name="EndTimeText" type="xs:string" minOccurs="0" />
+              <xs:element name="ElapsedTime" type="xs:string" minOccurs="0" />
+              <xs:element name="ProcessTime" type="xs:string" minOccurs="0" />
+              <xs:element name="Duration" type="xs:string" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="Alarms">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Sr" type="xs:int" minOccurs="0" />
+              <xs:element name="BatchId" type="xs:string" minOccurs="0" />
+              <xs:element name="IsPlaceholder" type="xs:boolean" default="false" minOccurs="0" />
+              <xs:element name="Date" type="xs:string" minOccurs="0" />
+              <xs:element name="Time" type="xs:string" minOccurs="0" />
+              <xs:element name="Type" type="xs:string" minOccurs="0" />
+              <xs:element name="Status" type="xs:string" minOccurs="0" />
+              <xs:element name="MessageText" type="xs:string" minOccurs="0" />
+              <xs:element name="Source" type="xs:string" minOccurs="0" />
+              <xs:element name="Priority" type="xs:string" minOccurs="0" />
+              <xs:element name="User" type="xs:string" minOccurs="0" />
+              <xs:element name="UserName" type="xs:string" minOccurs="0" />
+              <xs:element name="TimeStamp" type="xs:dateTime" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="AuditLogs">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Sr" type="xs:int" minOccurs="0" />
+              <xs:element name="BatchId" type="xs:string" minOccurs="0" />
+              <xs:element name="IsPlaceholder" type="xs:boolean" default="false" minOccurs="0" />
+              <xs:element name="Date" type="xs:string" minOccurs="0" />
+              <xs:element name="Time" type="xs:string" minOccurs="0" />
+              <xs:element name="DateText" type="xs:string" minOccurs="0" />
+              <xs:element name="TimeText" type="xs:string" minOccurs="0" />
+              <xs:element name="Event" type="xs:string" minOccurs="0" />
+              <xs:element name="Action" type="xs:string" minOccurs="0" />
+              <xs:element name="OldValue" type="xs:string" minOccurs="0" />
+              <xs:element name="NewValue" type="xs:string" minOccurs="0" />
+              <xs:element name="User" type="xs:string" minOccurs="0" />
+              <xs:element name="TimeStamp" type="xs:dateTime" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="TrendSeries">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Sr" type="xs:int" minOccurs="0" />
+              <xs:element name="BatchId" type="xs:string" minOccurs="0" />
+              <xs:element name="IsPlaceholder" type="xs:boolean" default="false" minOccurs="0" />
+              <xs:element name="Tag" type="xs:string" minOccurs="0" />
+              <xs:element name="Description" type="xs:string" minOccurs="0" />
+              <xs:element name="Title" type="xs:string" minOccurs="0" />
+              <xs:element name="Units" type="xs:string" minOccurs="0" />
+              <xs:element name="UnitsCaption" type="xs:string" minOccurs="0" />
+              <xs:element name="Minimum" type="xs:double" minOccurs="0" />
+              <xs:element name="Maximum" type="xs:double" minOccurs="0" />
+              <xs:element name="Average" type="xs:double" minOccurs="0" />
+              <xs:element name="Peak" type="xs:double" minOccurs="0" />
+              <xs:element name="AxisMinimum" type="xs:double" minOccurs="0" />
+              <xs:element name="AxisMaximum" type="xs:double" minOccurs="0" />
+              <xs:element name="PointCount" type="xs:int" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="TrendPoints">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Sr" type="xs:int" minOccurs="0" />
+              <xs:element name="BatchId" type="xs:string" minOccurs="0" />
+              <xs:element name="IsPlaceholder" type="xs:boolean" default="false" minOccurs="0" />
+              <xs:element name="Tag" type="xs:string" minOccurs="0" />
+              <xs:element name="TimeText" type="xs:string" minOccurs="0" />
+              <xs:element name="TimeStamp" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="Value" type="xs:double" minOccurs="0" />
+              <xs:element name="Units" type="xs:string" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:choice>
+    </xs:complexType>
+  </xs:element>
+  <xs:annotation>
+    <xs:appinfo>
+      <msdata:Relationship name="FK_BatchHeader_ProcessData" msdata:parent="BatchHeader" msdata:child="ProcessData" msdata:parentkey="BatchId" msdata:childkey="BatchId" />
+      <msdata:Relationship name="FK_BatchHeader_Setpoints" msdata:parent="BatchHeader" msdata:child="Setpoints" msdata:parentkey="BatchId" msdata:childkey="BatchId" />
+      <msdata:Relationship name="FK_BatchHeader_Parameters" msdata:parent="BatchHeader" msdata:child="Parameters" msdata:parentkey="BatchId" msdata:childkey="BatchId" />
+      <msdata:Relationship name="FK_BatchHeader_Phases" msdata:parent="BatchHeader" msdata:child="Phases" msdata:parentkey="BatchId" msdata:childkey="BatchId" />
+      <msdata:Relationship name="FK_BatchHeader_Alarms" msdata:parent="BatchHeader" msdata:child="Alarms" msdata:parentkey="BatchId" msdata:childkey="BatchId" />
+      <msdata:Relationship name="FK_BatchHeader_AuditLogs" msdata:parent="BatchHeader" msdata:child="AuditLogs" msdata:parentkey="BatchId" msdata:childkey="BatchId" />
+      <msdata:Relationship name="FK_BatchHeader_TrendSeries" msdata:parent="BatchHeader" msdata:child="TrendSeries" msdata:parentkey="BatchId" msdata:childkey="BatchId" />
+      <msdata:Relationship name="FK_BatchHeader_TrendPoints" msdata:parent="BatchHeader" msdata:child="TrendPoints" msdata:parentkey="BatchId" msdata:childkey="BatchId" />
+    </xs:appinfo>
+  </xs:annotation>
+</xs:schema>

@@ -1,0 +1,589 @@
+@model Maximus.ConfigUI.Services.WinCcTagExportParseResult
+@using Maximus.ConfigUI.Services
+@using Maximus.Core.Enums
+@{
+    ViewData["Title"] = "Import WinCC Explorer Export";
+    var deviceOptions = ViewBag.DeviceOptions as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
+    var existingServerIdsJson = ViewBag.ExistingServerIdsJson as string ?? "[]";
+    var existingTagKeysJson = ViewBag.ExistingTagKeysJson as string ?? "[]";
+    var protocols = ViewBag.Protocols as string[] ?? new[] { "Simulation", "Da", "Ua", "S7" };
+    bool hasData = Model != null && Model.Success && (Model.Connections.Count > 0 || Model.Tags.Count > 0);
+}
+
+<div class="actions">
+    <div>
+        <h1>Import WinCC Explorer Export (.txt / .xlsx)</h1>
+        <p class="lead">Upload a WinCC Tag Management export (tab-delimited <code>.txt</code> or Excel <code>.xlsx</code>) to create PLC/OPC connections and selectively create tags.</p>
+    </div>
+    <div style="display:flex; gap:8px;">
+        <a class="btn btn-secondary" asp-controller="Servers" asp-action="Index">← Servers</a>
+        <a class="btn btn-secondary" asp-action="Index">← Tags</a>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model?.Message))
+{
+    <div class="alert @(Model.Success ? "ok" : "err")">@Model.Message</div>
+}
+
+<div class="card">
+    <h2 style="margin-top:0;">1. Upload WinCC Export File</h2>
+    <form asp-action="ImportWinCcPreview" method="post" enctype="multipart/form-data" style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap;">
+        @Html.AntiForgeryToken()
+        <div style="flex:1; min-width:280px;">
+            <label for="winccFile">WinCC Explorer Export File (<code>.txt</code> or <code>.xlsx</code>)</label>
+            <input type="file" id="winccFile" name="file" accept=".txt,.xlsx,.tsv,.csv" required />
+            <div class="hint">Supports WinCC sections/sheets: <code>DmConnection / Connections</code>, <code>DmGroup / Groups</code>, and <code>DmTag / Tags</code> (e.g. <code>BLENDER SCADA TAGExport.txt</code> or <code>26094blender scada tagExport.xlsx</code>).</div>
+        </div>
+        <button type="submit" class="btn btn-primary">📂 Parse &amp; Preview Connections + Tags</button>
+    </form>
+</div>
+
+@if (hasData)
+{
+    var extTotal = Model!.Tags.Count(t => t.IsExternal);
+    var validS7Total = Model.Tags.Count(t => t.IsExternal && t.AddressKind == WinCcAddressKind.ValidS7);
+    var internalTotal = Model.Tags.Count(t => !t.IsExternal);
+    var parsedConnectionsJson = System.Text.Json.JsonSerializer.Serialize(Model.Connections);
+    var parsedTagsJson = System.Text.Json.JsonSerializer.Serialize(Model.Tags);
+    var dataTypeNames = Enum.GetNames<TagDataType>();
+
+    <div class="grid" style="margin-bottom:20px;">
+        <div class="stat">
+            <div class="n">@Model.Connections.Count</div>
+            <div class="l">Connections Found</div>
+        </div>
+        <div class="stat">
+            <div class="n" style="color:var(--accent);">@extTotal</div>
+            <div class="l">External PLC Tags</div>
+        </div>
+        <div class="stat">
+            <div class="n" style="color:var(--ok);">@validS7Total</div>
+            <div class="l">Valid S7 Addresses</div>
+        </div>
+        <div class="stat">
+            <div class="n" style="color:var(--slate);">@internalTotal</div>
+            <div class="l">Internal Tags</div>
+        </div>
+        <div class="stat">
+            <div class="n" id="statSelectedTags" style="color:#0284c7;">0</div>
+            <div class="l">Selected To Create</div>
+        </div>
+    </div>
+
+    <!-- Connections Card -->
+    <div class="card">
+        <div class="actions" style="margin-bottom:10px;">
+            <div>
+                <h2 style="margin:0;">2. Connections → Protocol &amp; Servers (<code>ServerConfiguration</code> &amp; <code>DeviceMaster</code>)</h2>
+                <div class="hint">Auto-parsed from WinCC <code>DmConnection</code>. Edit ServerId / IP / Rack / Slot if needed.</div>
+            </div>
+            <label style="margin:0; font-weight:600; cursor:pointer;">
+                <input type="checkbox" id="chkOverwriteExisting" checked /> Overwrite existing Servers &amp; Tags if keys already exist
+            </label>
+        </div>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width:42px; text-align:center;">Use</th>
+                        <th>WinCC Connection</th>
+                        <th>Target ServerId</th>
+                        <th>Display Name</th>
+                        <th>Protocol</th>
+                        <th>Endpoint URL</th>
+                        <th style="width:90px;">Poll (ms)</th>
+                        <th style="width:70px; text-align:center;">Enabled</th>
+                        <th style="width:90px; text-align:center;">DeviceMaster</th>
+                    </tr>
+                </thead>
+                <tbody id="connTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Tags Card -->
+    <div class="card">
+        <div class="actions" style="margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+            <div>
+                <h2 style="margin:0;">3. Select Tags To Create (<code>TagMaster</code> &amp; <code>TagConfiguration</code>)</h2>
+                <div class="hint">WinCC S7 addresses are automatically normalized (e.g. <code>DB41,D7.0</code> → <code>DB41.DBX7.0</code>, <code>DB90,DD44</code> → <code>DB90.DBD44</code>).</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="selectAllFiltered(true)">✓ Select All Filtered</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="selectAllFiltered(false)">✗ Deselect Filtered</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="invertFilteredSelection()">⇄ Invert Filtered</button>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="row4" style="margin-bottom:14px;">
+            <div>
+                <label style="margin-top:0;">Search</label>
+                <input type="text" id="fltSearch" placeholder="Tag name, DB90, Group, Comment..." oninput="renderTagRows()" />
+            </div>
+            <div>
+                <label style="margin-top:0;">WinCC Connection</label>
+                <select id="fltConnection" onchange="renderTagRows()"></select>
+            </div>
+            <div>
+                <label style="margin-top:0;">WinCC Group</label>
+                <select id="fltGroup" onchange="renderTagRows()">
+                    <option value="">All Groups</option>
+                    @foreach (var g in Model.Groups)
+                    {
+                        <option value="@g">@g</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label style="margin-top:0;">Address Filter</label>
+                <select id="fltAddrKind" onchange="renderTagRows()">
+                    <option value="validS7" selected>Valid S7 / PLC Addresses Only (@validS7Total)</option>
+                    <option value="external">All External PLC Tags (@extTotal)</option>
+                    <option value="needsAddr">Symbolic / Blank Address Only</option>
+                    <option value="all">All Tags (incl. Internal @Model.Tags.Count)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Bulk Defaults Toolbar -->
+        <div style="background:#f8fafc; border:1px solid var(--line); border-radius:6px; padding:12px; margin-bottom:14px; display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap;">
+            <div style="min-width:170px;">
+                <label style="margin-top:0; font-size:12px;">Default DeviceKey</label>
+                <select id="defDeviceKey"></select>
+            </div>
+            <div style="min-width:140px;">
+                <label style="margin-top:0; font-size:12px;">TagKey Prefix (optional)</label>
+                <input type="text" id="defPrefix" placeholder="e.g. Blender." />
+            </div>
+            <div style="width:130px;">
+                <label style="margin-top:0; font-size:12px;">Acquisition Mode</label>
+                <select id="defMode">
+                    <option value="Polling" selected>Polling (S7)</option>
+                    <option value="Subscription">Subscription (OPC)</option>
+                </select>
+            </div>
+            <div style="width:110px;">
+                <label style="margin-top:0; font-size:12px;">Sampling (ms)</label>
+                <input type="number" id="defSampling" value="1000" min="100" />
+            </div>
+            <div style="padding-bottom:6px;">
+                <label style="margin:0; font-weight:500; font-size:12px; cursor:pointer;">
+                    <input type="checkbox" id="defHistorize" /> Historize
+                </label>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="applyDefaultsToSelected()" title="Applies DeviceKey, Prefix, Sampling and Historize to currently checked rows">
+                Apply Defaults to Selected
+            </button>
+            <div style="margin-left:auto; font-size:12px; color:var(--slate); padding-bottom:6px;" id="filterStatusText"></div>
+        </div>
+
+        <div class="table-responsive" style="max-height:540px; overflow-y:auto; border:1px solid var(--line); border-radius:6px;">
+            <table class="sticky-table" style="border:none;">
+                <thead>
+                    <tr>
+                        <th style="width:36px; text-align:center;">
+                            <input type="checkbox" id="chkHeaderAll" title="Toggle all currently visible rows" onchange="selectAllFiltered(this.checked)" />
+                        </th>
+                        <th>WinCC Name &amp; Group</th>
+                        <th>Target TagKey</th>
+                        <th>Display Name</th>
+                        <th>Address (NodeId / S7)</th>
+                        <th style="width:110px;">DataType</th>
+                        <th style="width:90px;">Sample (ms)</th>
+                        <th style="width:55px; text-align:center;">Hist</th>
+                        <th style="width:55px; text-align:center;">En</th>
+                    </tr>
+                </thead>
+                <tbody id="tagTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Commit Footer Bar -->
+    <div class="card" style="position:sticky; bottom:12px; z-index:20; box-shadow:0 6px 24px rgba(15,23,42,0.12); border:1px solid var(--accent); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+            <strong id="commitSummaryText">0 connection(s), 0 tag(s) selected</strong>
+            <div class="hint" id="commitHintText">Check the connection(s) and tags you want, then click Create.</div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+            <a class="btn btn-secondary" asp-action="Index">Cancel</a>
+            <button type="button" id="btnCommitWinCc" class="btn btn-primary" onclick="commitSelection()">
+                ✓ Create Selected Connections &amp; Tags
+            </button>
+        </div>
+    </div>
+
+    <div id="commitAntiForgery" style="display:none;">@Html.AntiForgeryToken()</div>
+
+    @section Scripts {
+    <script>
+    (function () {
+        const existingServers = new Set(@Html.Raw(existingServerIdsJson));
+        const existingTags = new Set(@Html.Raw(existingTagKeysJson));
+        const configuredDevices = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(deviceOptions.Select(x => new { x.Value, x.Text })));
+        const protocols = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(protocols));
+        const dataTypes = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(dataTypeNames));
+        const rawConnections = @Html.Raw(parsedConnectionsJson);
+        const rawTags = @Html.Raw(parsedTagsJson);
+
+        const stateConns = rawConnections.map((c, idx) => ({
+            idx,
+            selected: true,
+            sourceName: c.Name,
+            serverId: c.Name,
+            name: c.Name,
+            protocol: c.Protocol || 'S7',
+            endpointUrl: c.EndpointUrl || '',
+            pollIntervalMs: 1000,
+            reconnectDelayMs: 5000,
+            enabled: true,
+            createDeviceMaster: true,
+            driver: c.Driver || '',
+            channelUnit: c.ChannelUnit || '',
+            description: `WinCC ${c.Driver || 'Connection'} (${c.ChannelUnit || 'Imported'})`
+        }));
+
+        function resolveTargetServer(winCcConnName) {
+            const match = stateConns.find(c => c.sourceName.toLowerCase() === (winCcConnName || '').toLowerCase());
+            return match ? match.serverId : (stateConns[0]?.serverId || 'CCS');
+        }
+
+        const stateTags = rawTags.map((t, idx) => ({
+            idx,
+            selected: false,
+            winCcName: t.WinCcName,
+            groupName: t.GroupName || '',
+            comment: t.Comment || '',
+            connectionName: t.ConnectionName || '',
+            rawAddress: t.RawAddress || '',
+            addressKind: t.AddressKind, // 0=ValidS7, 1=ValidOpcOrRaw, 2=SymbolicOms, 3=Unaddressed, 4=Internal
+            statusNote: t.StatusNote || '',
+            isExternal: t.IsExternal,
+            tagKey: t.WinCcName,
+            deviceKey: resolveTargetServer(t.ConnectionName),
+            name: t.Comment ? `${t.WinCcName} — ${t.Comment}` : t.WinCcName,
+            nodeId: t.NodeId || '',
+            dataType: dataTypes[t.DataType] || 'Double',
+            samplingMs: 1000,
+            historize: false,
+            enabled: true
+        }));
+
+        let visibleIndices = [];
+
+        function escHtml(s) {
+            return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function hasCi(set, val) {
+            const low = (val || '').trim().toLowerCase();
+            for (const x of set) if ((x || '').toLowerCase() === low) return true;
+            return false;
+        }
+
+        function refreshDeviceDropdown() {
+            const sel = document.getElementById('defDeviceKey');
+            const prev = sel.value;
+            const opts = [];
+            const seen = new Set();
+
+            for (const c of stateConns) {
+                if (c.serverId && !seen.has(c.serverId.toLowerCase())) {
+                    seen.add(c.serverId.toLowerCase());
+                    opts.push({ value: c.serverId, text: `${c.serverId} (From WinCC Export)` });
+                }
+            }
+            for (const d of configuredDevices) {
+                if (d.Value && !seen.has(d.Value.toLowerCase())) {
+                    seen.add(d.Value.toLowerCase());
+                    opts.push({ value: d.Value, text: d.Text });
+                }
+            }
+            sel.innerHTML = opts.map(o => `<option value="${escHtml(o.value)}">${escHtml(o.text)}</option>`).join('');
+            if (prev && opts.some(o => o.value === prev)) sel.value = prev;
+        }
+
+        function initConnectionFilter() {
+            const sel = document.getElementById('fltConnection');
+            const names = [...new Set(stateTags.map(t => t.connectionName).filter(Boolean))];
+            const extFirst = names.find(n => n.toLowerCase() !== 'internal tags');
+            let html = `<option value="">All Connections</option>`;
+            for (const n of names) {
+                html += `<option value="${escHtml(n)}"${n === extFirst ? ' selected' : ''}>${escHtml(n)}</option>`;
+            }
+            sel.innerHTML = html;
+        }
+
+        function renderConnections() {
+            const tbody = document.getElementById('connTableBody');
+            if (stateConns.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="muted" style="text-align:center;">No external connections found in export file. Use an existing server below.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = stateConns.map((c, i) => {
+                const exists = hasCi(existingServers, c.serverId);
+                const protoOpts = protocols.map(p => `<option value="${escHtml(p)}"${p === c.protocol ? ' selected' : ''}>${escHtml(p)}</option>`).join('');
+                return `<tr>
+                    <td style="text-align:center;"><input type="checkbox" ${c.selected ? 'checked' : ''} onchange="updateConn(${i}, 'selected', this.checked)" /></td>
+                    <td>
+                        <strong>${escHtml(c.sourceName)}</strong>
+                        <div class="hint" style="margin:0;">${escHtml(c.driver)} ${c.channelUnit ? '(' + escHtml(c.channelUnit) + ')' : ''}</div>
+                    </td>
+                    <td>
+                        <input type="text" value="${escHtml(c.serverId)}" onchange="renameConnServerId(${i}, this.value)" style="font-weight:600;" />
+                        ${exists ? '<span class="badge h" style="margin-top:4px;">Exists in DB</span>' : '<span class="badge on" style="margin-top:4px;">New</span>'}
+                    </td>
+                    <td><input type="text" value="${escHtml(c.name)}" onchange="updateConn(${i}, 'name', this.value)" /></td>
+                    <td><select onchange="updateConn(${i}, 'protocol', this.value)">${protoOpts}</select></td>
+                    <td><input type="text" value="${escHtml(c.endpointUrl)}" onchange="updateConn(${i}, 'endpointUrl', this.value)" style="font-family:monospace; font-size:12px;" /></td>
+                    <td><input type="number" value="${c.pollIntervalMs}" min="100" onchange="updateConn(${i}, 'pollIntervalMs', parseInt(this.value)||1000)" /></td>
+                    <td style="text-align:center;"><input type="checkbox" ${c.enabled ? 'checked' : ''} onchange="updateConn(${i}, 'enabled', this.checked)" /></td>
+                    <td style="text-align:center;"><input type="checkbox" ${c.createDeviceMaster ? 'checked' : ''} onchange="updateConn(${i}, 'createDeviceMaster', this.checked)" /></td>
+                </tr>`;
+            }).join('');
+        }
+
+        window.updateConn = function (i, field, val) {
+            stateConns[i][field] = val;
+            updateSummary();
+        };
+
+        window.renameConnServerId = function (i, val) {
+            const oldId = stateConns[i].serverId;
+            const newId = (val || '').trim() || oldId;
+            stateConns[i].serverId = newId;
+            for (const t of stateTags) {
+                if (t.deviceKey === oldId) t.deviceKey = newId;
+            }
+            refreshDeviceDropdown();
+            renderConnections();
+        };
+
+        function getFilteredIndices() {
+            const q = (document.getElementById('fltSearch').value || '').trim().toLowerCase();
+            const conn = (document.getElementById('fltConnection').value || '').toLowerCase();
+            const grp = (document.getElementById('fltGroup').value || '').toLowerCase();
+            const kind = document.getElementById('fltAddrKind').value;
+
+            const indices = [];
+            for (let i = 0; i < stateTags.length; i++) {
+                const t = stateTags[i];
+                if (conn && t.connectionName.toLowerCase() !== conn) continue;
+                if (grp && t.groupName.toLowerCase() !== grp) continue;
+                if (kind === 'validS7' && (!t.isExternal || (t.addressKind !== 0 && t.addressKind !== 1))) continue;
+                if (kind === 'external' && !t.isExternal) continue;
+                if (kind === 'needsAddr' && t.addressKind !== 2 && t.addressKind !== 3) continue;
+                if (q) {
+                    const hay = `${t.winCcName} ${t.tagKey} ${t.nodeId} ${t.groupName} ${t.comment} ${t.rawAddress}`.toLowerCase();
+                    if (!hay.includes(q)) continue;
+                }
+                indices.push(i);
+            }
+            return indices;
+        }
+
+        function addrBadge(t) {
+            if (t.addressKind === 0) return '<span class="badge on" title="Verified S7Address format">✓ S7</span>';
+            if (t.addressKind === 1) return '<span class="badge proto" title="OPC / Raw address">OPC/Raw</span>';
+            if (t.addressKind === 2) return '<span class="badge h" title="' + escHtml(t.statusNote) + '">⚠ Symbolic</span>';
+            if (t.addressKind === 3) return '<span class="badge hh" title="No address in export">Blank</span>';
+            return '<span class="badge off">Internal</span>';
+        }
+
+        window.renderTagRows = function () {
+            visibleIndices = getFilteredIndices();
+            const tbody = document.getElementById('tagTableBody');
+            const cap = 500;
+            const slice = visibleIndices.slice(0, cap);
+
+            if (slice.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="muted" style="text-align:center; padding:24px;">No tags match the selected filters.</td></tr>`;
+            } else {
+                tbody.innerHTML = slice.map(idx => {
+                    const t = stateTags[idx];
+                    const exists = hasCi(existingTags, t.tagKey);
+                    const dtOpts = dataTypes.map(d => `<option value="${d}"${d === t.dataType ? ' selected' : ''}>${d}</option>`).join('');
+                    return `<tr style="${t.selected ? 'background:#eff6ff;' : ''}">
+                        <td style="text-align:center;">
+                            <input type="checkbox" ${t.selected ? 'checked' : ''} onchange="toggleRowSelect(${idx}, this.checked)" />
+                        </td>
+                        <td>
+                            <div style="font-weight:600;">${escHtml(t.winCcName)}</div>
+                            <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:2px;">
+                                ${t.groupName ? `<span class="badge off">${escHtml(t.groupName)}</span>` : ''}
+                                ${addrBadge(t)}
+                                ${exists ? '<span class="badge h">Exists</span>' : ''}
+                            </div>
+                        </td>
+                        <td><input type="text" value="${escHtml(t.tagKey)}" onchange="updateTag(${idx}, 'tagKey', this.value)" style="font-size:12px; padding:5px 7px;" /></td>
+                        <td><input type="text" value="${escHtml(t.name)}" onchange="updateTag(${idx}, 'name', this.value)" style="font-size:12px; padding:5px 7px;" /></td>
+                        <td>
+                            <input type="text" value="${escHtml(t.nodeId)}" onchange="updateTag(${idx}, 'nodeId', this.value)" placeholder="DB100.DBD0" style="font-family:monospace; font-size:12px; padding:5px 7px;" />
+                            ${t.rawAddress && t.rawAddress !== t.nodeId ? `<div class="hint" style="margin:1px 0 0; font-size:11px;">WinCC: <code>${escHtml(t.rawAddress)}</code></div>` : ''}
+                        </td>
+                        <td><select onchange="updateTag(${idx}, 'dataType', this.value)" style="font-size:12px; padding:5px;">${dtOpts}</select></td>
+                        <td><input type="number" value="${t.samplingMs}" min="100" onchange="updateTag(${idx}, 'samplingMs', parseInt(this.value)||1000)" style="font-size:12px; padding:5px;" /></td>
+                        <td style="text-align:center;"><input type="checkbox" ${t.historize ? 'checked' : ''} onchange="updateTag(${idx}, 'historize', this.checked)" /></td>
+                        <td style="text-align:center;"><input type="checkbox" ${t.enabled ? 'checked' : ''} onchange="updateTag(${idx}, 'enabled', this.checked)" /></td>
+                    </tr>`;
+                }).join('');
+            }
+
+            const hdrAll = document.getElementById('chkHeaderAll');
+            hdrAll.checked = visibleIndices.length > 0 && visibleIndices.every(i => stateTags[i].selected);
+
+            const suffix = visibleIndices.length > cap ? ` (showing first ${cap}; filter to narrow or Select All still selects all ${visibleIndices.length})` : '';
+            document.getElementById('filterStatusText').textContent = `Showing ${slice.length} of ${visibleIndices.length} matching tags${suffix}`;
+            updateSummary();
+        };
+
+        window.toggleRowSelect = function (idx, checked) {
+            stateTags[idx].selected = checked;
+            updateSummary();
+        };
+
+        window.updateTag = function (idx, field, val) {
+            stateTags[idx][field] = val;
+        };
+
+        window.selectAllFiltered = function (flag) {
+            for (const idx of visibleIndices) {
+                if (flag && !stateTags[idx].nodeId) continue; // Don't bulk-select blank-address rows unintentionally
+                stateTags[idx].selected = flag;
+            }
+            renderTagRows();
+        };
+
+        window.invertFilteredSelection = function () {
+            for (const idx of visibleIndices) {
+                if (!stateTags[idx].selected && !stateTags[idx].nodeId) continue;
+                stateTags[idx].selected = !stateTags[idx].selected;
+            }
+            renderTagRows();
+        };
+
+        window.applyDefaultsToSelected = function () {
+            const dev = document.getElementById('defDeviceKey').value;
+            const prefix = (document.getElementById('defPrefix').value || '').trim();
+            const sampling = parseInt(document.getElementById('defSampling').value) || 1000;
+            const hist = document.getElementById('defHistorize').checked;
+
+            let count = 0;
+            for (const t of stateTags) {
+                if (!t.selected) continue;
+                if (dev) t.deviceKey = dev;
+                t.samplingMs = sampling;
+                t.historize = hist;
+                if (prefix) {
+                    const bare = t.winCcName;
+                    t.tagKey = `${prefix}${bare}`;
+                }
+                count++;
+            }
+            renderTagRows();
+            if (window.showToast) showToast(`Applied defaults to ${count} selected tag(s).`, 'info');
+        };
+
+        function updateSummary() {
+            const selConns = stateConns.filter(c => c.selected).length;
+            const selTags = stateTags.filter(t => t.selected).length;
+            document.getElementById('statSelectedTags').textContent = selTags;
+            document.getElementById('commitSummaryText').textContent = `${selConns} connection(s), ${selTags} tag(s) selected`;
+            document.getElementById('btnCommitWinCc').disabled = (selConns === 0 && selTags === 0);
+        }
+
+        window.commitSelection = async function () {
+            const selConns = stateConns.filter(c => c.selected);
+            const selTags = stateTags.filter(t => t.selected);
+
+            if (selConns.length === 0 && selTags.length === 0) {
+                alert('Please select at least one connection or tag.');
+                return;
+            }
+
+            const missingAddr = selTags.filter(t => !t.nodeId || !t.nodeId.trim());
+            if (missingAddr.length > 0) {
+                alert(`${missingAddr.length} selected tag(s) have an empty Address/NodeId (e.g. ${missingAddr[0].tagKey}). Enter a valid address or uncheck them before creating.`);
+                return;
+            }
+
+            const defDev = document.getElementById('defDeviceKey').value;
+            const defMode = document.getElementById('defMode').value;
+            const overwrite = document.getElementById('chkOverwriteExisting').checked;
+            const token = document.querySelector('#commitAntiForgery input[name="__RequestVerificationToken"]').value;
+
+            const payload = {
+                overwriteExisting: overwrite,
+                connections: selConns.map(c => ({
+                    selected: true,
+                    sourceName: c.sourceName,
+                    serverId: c.serverId,
+                    name: c.name,
+                    protocol: c.protocol,
+                    endpointUrl: c.endpointUrl,
+                    pollIntervalMs: c.pollIntervalMs,
+                    reconnectDelayMs: c.reconnectDelayMs,
+                    enabled: c.enabled,
+                    createDeviceMaster: c.createDeviceMaster,
+                    description: c.description
+                })),
+                tags: selTags.map(t => ({
+                    tagKey: t.tagKey,
+                    deviceKey: t.deviceKey || defDev || 'CCS',
+                    name: t.name,
+                    nodeId: t.nodeId,
+                    dataType: t.dataType,
+                    units: null,
+                    enabled: t.enabled,
+                    historize: t.historize,
+                    mode: defMode,
+                    samplingIntervalMs: t.samplingMs,
+                    publishingIntervalMs: t.samplingMs,
+                    deadband: 0,
+                    queueSize: 10
+                }))
+            };
+
+            const btn = document.getElementById('btnCommitWinCc');
+            btn.disabled = true;
+            btn.textContent = 'Creating...';
+
+            try {
+                const resp = await fetch('@Url.Action("ImportWinCcCommit", "Tags")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const rawText = await resp.text();
+                let res = null;
+                try { res = JSON.parse(rawText); } catch { }
+                if (res && res.success) {
+                    window.location.href = res.redirectUrl || '@Url.Action("Index", "Tags")';
+                } else {
+                    const errMsg = res?.message || (rawText ? rawText.slice(0, 400) : `HTTP ${resp.status} error saving WinCC import.`);
+                    alert(errMsg);
+                    btn.disabled = false;
+                    btn.textContent = '✓ Create Selected Connections & Tags';
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Error committing WinCC import: ' + err.message);
+                btn.disabled = false;
+                btn.textContent = '✓ Create Selected Connections & Tags';
+            }
+        };
+
+        renderConnections();
+        refreshDeviceDropdown();
+        initConnectionFilter();
+        renderTagRows();
+    })();
+    </script>
+    }
+}

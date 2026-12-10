@@ -1,0 +1,27 @@
+@model List<AlarmHistory>
+@{ ViewData["Title"] = "Active alarms"; }
+<div class="actions">
+    <div><h1>Active Alarms</h1><p class="lead">Raised and not yet cleared.</p></div>
+    <a class="btn btn-secondary" asp-action="Index">Back to configuration</a>
+</div>
+<div class="table-responsive">
+<table>
+    <thead>
+    <tr><th>Raised (UTC)</th><th>Machine</th><th>Tag</th><th>Class</th><th>Message</th><th>Priority</th></tr>
+    </thead>
+    <tbody>
+    @foreach (var a in Model)
+    {
+        <tr>
+            <td>@a.RaisedUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+            <td>@a.Machine</td>
+            <td>@a.TagName</td>
+            <td>@a.AlarmClass</td>
+            <td>@a.Message</td>
+            <td><span class="badge @(a.Priority >= 12 ? "hh" : "h")">@a.Priority</span></td>
+        </tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="6" class="muted" style="text-align:center;padding:24px;">No active alarms.</td></tr> }
+    </tbody>
+</table>
+</div>

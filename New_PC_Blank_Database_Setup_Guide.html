@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Velox OmniBatch™ — Step-by-Step New PC Commissioning Guide (Blank Database & ConfigUI)</title>
+  
+  <style>
+    :root {
+      --bg-dark: #090d16;
+      --bg-panel: #0f172a;
+      --bg-card: rgba(30, 41, 59, 0.7);
+      --border-color: rgba(56, 189, 248, 0.2);
+      --primary: #0284c7;
+      --primary-neon: #38bdf8;
+      --accent-cyan: #06b6d4;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: var(--font-body);
+      line-height: 1.6;
+      padding-bottom: 60px;
+    }
+
+    /* Ambient Background Glow */
+    .glow-header {
+      position: absolute;
+      top: 0; left: 50%;
+      transform: translateX(-50%);
+      width: 800px; height: 350px;
+      background: radial-gradient(circle, rgba(2, 132, 199, 0.25) 0%, rgba(9, 13, 22, 0) 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      position: relative;
+      z-index: 1;
+      padding: 40px 24px 30px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.8) 0%, rgba(9, 13, 22, 0.6) 100%);
+    }
+
+    .badge-header {
+      display: inline-block;
+      padding: 6px 14px;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid var(--primary-neon);
+      border-radius: 999px;
+      color: var(--primary-neon);
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 1.05rem;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    /* Layout Container */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 30px 20px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Quick Stats Banner */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-bottom: 35px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      padding: 16px 20px;
+      border-radius: 12px;
+      backdrop-filter: blur(8px);
+    }
+
+    .stat-card .label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+    }
+
+    .stat-card .val {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #fff;
+      margin-top: 4px;
+    }
+
+    /* Stepper Navigation */
+    .step-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      margin-bottom: 40px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(10px);
+    }
+
+    .step-header {
+      padding: 18px 24px;
+      background: rgba(15, 23, 42, 0.95);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .step-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .step-num {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary), var(--accent-cyan));
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+
+    .step-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .step-badge {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-weight: 600;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--accent-emerald);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .step-content {
+      padding: 24px;
+    }
+
+    .step-desc {
+      color: #cbd5e1;
+      margin-bottom: 20px;
+      font-size: 1rem;
+    }
+
+    /* Callout Alert */
+    .alert {
+      padding: 14px 18px;
+      border-radius: 8px;
+      margin: 16px 0;
+      font-size: 0.95rem;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .alert-info {
+      background: rgba(2, 132, 199, 0.12);
+      border-left: 4px solid var(--primary-neon);
+      color: #bae6fd;
+    }
+    .alert-warn {
+      background: rgba(245, 158, 11, 0.12);
+      border-left: 4px solid var(--accent-amber);
+      color: #fde68a;
+    }
+    .alert-success {
+      background: rgba(16, 185, 129, 0.12);
+      border-left: 4px solid var(--accent-emerald);
+      color: #a7f3d0;
+    }
+
+    /* Code Blocks */
+    .code-box {
+      background: #020617;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 14px 18px;
+      margin: 14px 0;
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      color: #38bdf8;
+      overflow-x: auto;
+      position: relative;
+    }
+
+    /* Embedded Screenshot Wrapper */
+    .screenshot-frame {
+      margin: 25px 0 15px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      background: #0b1120;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+      overflow: hidden;
+    }
+
+    .window-chrome {
+      background: #1e293b;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+    .dot-red { background: #ef4444; }
+    .dot-yellow { background: #f59e0b; }
+    .dot-green { background: #10b981; }
+
+    .window-title {
+      color: #94a3b8;
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+      margin-left: 8px;
+    }
+
+    .svg-graphic {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Verification Checklist */
+    .checklist {
+      list-style: none;
+      margin: 15px 0;
+    }
+
+    .checklist li {
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.95rem;
+    }
+
+    .checklist input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent-emerald);
+      cursor: pointer;
+    }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 15px 0;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      padding: 10px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      text-align: left;
+    }
+
+    th {
+      background: rgba(15, 23, 42, 0.8);
+      color: #38bdf8;
+      font-weight: 600;
+    }
+
+    /* Print Styles */
+    @media print {
+      body { background: #fff; color: #000; }
+      .step-card { box-shadow: none; border: 1px solid #ccc; background: #fff; }
+      .window-chrome { background: #eee; }
+      .code-box { background: #f8f9fa; color: #000; border: 1px solid #ccc; }
+      .alert { border: 1px solid #ccc; color: #000; }
+      .stat-card { border: 1px solid #ccc; background: #fff; color: #000; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="glow-header"></div>
+
+  <header>
+    <div class="badge-header">VELOX AUTOMATION • TURNKEY COMMISSIONING GUIDE</div>
+    <h1>New PC Setup with Blank Database &amp; ConfigUI</h1>
+    <p class="subtitle">Complete, self-contained installation manual for Non-Fitzpatrick equipment (Tablet Presses, Fluid Bed Dryers, Blenders, Custom PLCs) and Redundant High-Availability Systems.</p>
+  </header>
+
+  <div class="container">
+
+    <!-- Overview Bar -->
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="label">Target Platform</div>
+        <div class="val">Non-Fitzpatrick / Generic</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Database Mode</div>
+        <div class="val">Clean Blank Database</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Redundancy Modes</div>
+        <div class="val">Dual CPU &amp; WinCC Pair</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Compliance Standard</div>
+        <div class="val">21 CFR Part 11 / GAMP 5</div>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- STEP 1: DIRECTORY STRUCTURE & PRE-REQUISITES                               -->
+    <!-- ========================================================================= -->
+    <div class="step-card" id="step1">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <div class="step-num">1</div>
+          <div class="step-title">New PC Pre-Requisites &amp; Directory Scaffolding</div>
+        </div>
+        <div class="step-badge">Phase 1: Environment</div>
+      </div>
+      <div class="step-content">
+        <p class="step-desc">On the newly commissioned PC, ensure .NET 8.0 Runtime and SQL Server 2016+ are installed. Open PowerShell as Administrator and create the standard directory structure:</p>
+
+        <div class="code-box">
+# Run in Administrator PowerShell on the New PC:
+$root = "C:\Velox"
+$dirs = @("ConfigUI", "Worker", "Config", "Logs", "Data", "Reports")
+foreach ($d in $dirs) {
+    New-Item -ItemType Directory -Path (Join-Path $root $d) -Force | Out-Null
+}
+Write-Host "Created C:\Velox production directory structure successfully." -ForegroundColor Green
+        </div>
+
+        <!-- Embedded Binary Vector Screenshot 1: Directory & Architecture -->
+        <div class="screenshot-frame">
+          <div class="window-chrome">
+            <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+            <span class="window-title">PowerShell Administrator — C:\Velox Scaffolding & System Architecture</span>
+          </div>
+          <svg class="svg-graphic" viewBox="0 0 900 240" xmlns="http://www.w3.org/2000/svg">
+            <rect width="900" height="240" fill="#070d19"/>
+            <!-- Grid lines -->
+            <path d="M0 60 H900 M0 120 H900 M0 180 H900" stroke="rgba(255,255,255,0.03)" stroke-width="1"/>
+            
+            <!-- Nodes -->
+            <g transform="translate(40, 40)">
+              <rect width="180" height="150" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+              <text x="90" y="32" fill="#38bdf8" font-size="14" font-weight="700" text-anchor="middle">1. HOST MACHINE</text>
+              <text x="90" y="60" fill="#94a3b8" font-size="12" text-anchor="middle">.NET 8.0 SDK / Runtime</text>
+              <text x="90" y="85" fill="#94a3b8" font-size="12" text-anchor="middle">SQL Server 2016+</text>
+              <text x="90" y="110" fill="#10b981" font-size="12" text-anchor="middle">C:\Velox Scaffolding</text>
+              <rect x="20" y="125" width="140" height="18" rx="4" fill="rgba(16, 185, 129, 0.2)"/>
+              <text x="90" y="138" fill="#10b981" font-size="10" font-weight="600" text-anchor="middle">READY</text>
+            </g>
+
+            <path d="M225 115 H280" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4,4"/>
+            <polygon points="285,115 277,110 277,120" fill="#38bdf8"/>
+
+            <g transform="translate(290, 40)">
+              <rect width="260" height="150" rx="8" fill="#0f172a" stroke="#06b6d4" stroke-width="1.5"/>
+              <text x="130" y="32" fill="#06b6d4" font-size="14" font-weight="700" text-anchor="middle">2. BLANK DATABASE</text>
+              <text x="130" y="60" fill="#f8fafc" font-size="12" text-anchor="middle">OmniBatch_DataService</text>
+              <text x="130" y="85" fill="#94a3b8" font-size="11" text-anchor="middle">28 Core & Dynamic Tables</text>
+              <text x="130" y="108" fill="#94a3b8" font-size="11" text-anchor="middle">0 Fitzpatrick Tags (Clean)</text>
+              <rect x="40" y="125" width="180" height="18" rx="4" fill="rgba(6, 182, 212, 0.2)"/>
+              <text x="130" y="138" fill="#06b6d4" font-size="10" font-weight="600" text-anchor="middle">Blank_Database_Setup.sql</text>
+            </g>
+
+            <path d="M555 115 H610" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4,4"/>
+            <polygon points="615,115 607,110 607,120" fill="#38bdf8"/>
+
+            <g transform="translate(620, 40)">
+              <rect width="240" height="150" rx="8" fill="#0f172a" stroke="#10b981" stroke-width="1.5"/>
+              <text x="120" y="32" fill="#10b981" font-size="14" font-weight="700" text-anchor="middle">3. CONFIG UI & WORKER</text>
+              <text x="120" y="60" fill="#f8fafc" font-size="12" text-anchor="middle">Web Dashboard: :5000</text>
+              <text x="120" y="85" fill="#94a3b8" font-size="11" text-anchor="middle">Dual-CPU Redundant S7</text>
+              <text x="120" y="108" fill="#94a3b8" font-size="11" text-anchor="middle">WinCC Upsert Mappings</text>
+              <rect x="40" y="125" width="160" height="18" rx="4" fill="rgba(16, 185, 129, 0.2)"/>
+              <text x="120" y="138" fill="#10b981" font-size="10" font-weight="600" text-anchor="middle">Dynamic Provisioning</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- STEP 2: CREATE BLANK DATABASE                                             -->
+    <!-- ========================================================================= -->
+    <div class="step-card" id="step2">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <div class="step-num">2</div>
+          <div class="step-title">Execute Blank Database Setup Script</div>
+        </div>
+        <div class="step-badge">Phase 2: Database Initialization</div>
+      </div>
+      <div class="step-content">
+        <p class="step-desc">Because the target machine is <strong>NOT</strong> a Fitzpatrick roller compactor, run the turnkey <a href="file:///d:/Maximus_Fixed_170826%20(4)/Maximus/db/Blank_Database_Setup.sql" style="color:var(--primary-neon);">Blank_Database_Setup.sql</a>. This initializes all core tables, configuration tables, and 21 CFR Part 11 sign-off columns without any roll compactor seeds:</p>
+
+        <div class="code-box">
+# Execute the blank database initialization via sqlcmd:
+sqlcmd -S .\WINCC -i "db\Blank_Database_Setup.sql"
+        </div>
+
+        <div class="alert alert-info">
+          <span><strong>What gets created:</strong> Database <code>[OmniBatch_DataService]</code> with 28 core platform tables, GAMP 5 electronic signature workflow, and dynamic multi-equipment schema (Tablet Press, Fluid Bed Dryer, Bin Blender, Custom Machine).</span>
+        </div>
+
+        <!-- Embedded Binary Vector Screenshot 2: Database Initialization Output -->
+        <div class="screenshot-frame">
+          <div class="window-chrome">
+            <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+            <span class="window-title">Command Prompt — sqlcmd: Blank_Database_Setup.sql Execution</span>
+          </div>
+          <svg class="svg-graphic" viewBox="0 0 900 230" xmlns="http://www.w3.org/2000/svg">
+            <rect width="900" height="230" fill="#050811"/>
+            <text x="25" y="35" fill="#38bdf8" font-family="Courier, monospace" font-size="13">C:\Velox> sqlcmd -S .\WINCC -i "db\Blank_Database_Setup.sql"</text>
+            <text x="25" y="60" fill="#94a3b8" font-family="Courier, monospace" font-size="12">Created database [OmniBatch_DataService]</text>
+            <text x="25" y="80" fill="#f8fafc" font-family="Courier, monospace" font-size="12">=== PHASE 1: CORE DATA SERVICE PLATFORM SCHEMA (DeviceMaster, TagMaster, BatchHistory) ===</text>
+            <text x="25" y="100" fill="#10b981" font-family="Courier, monospace" font-size="12">Created table [dbo].[TagMaster] (0 Fitzpatrick tags seeded — clean slate)</text>
+            <text x="25" y="120" fill="#f8fafc" font-family="Courier, monospace" font-size="12">=== PHASE 2: CONFIGURATION SCHEMA (ServerConfiguration, TagWriteMapping) ===</text>
+            <text x="25" y="140" fill="#f8fafc" font-family="Courier, monospace" font-size="12">=== PHASE 3: BATCH SIGN-OFF COLUMNS (CheckedDateUtc, ApprovedDateUtc) ===</text>
+            <text x="25" y="160" fill="#f8fafc" font-family="Courier, monospace" font-size="12">=== PHASE 4: DYNAMIC MULTI-SITE, MULTI-EQUIPMENT SCHEMA ===</text>
+            <text x="25" y="180" fill="#10b981" font-family="Courier, monospace" font-size="12">Seeded generic EquipmentProfile: EQUIP-01 (Category: Custom / Ready for Tablet Press/FBD)</text>
+            <rect x="25" y="195" width="850" height="24" rx="4" fill="rgba(16, 185, 129, 0.2)"/>
+            <text x="35" y="212" fill="#10b981" font-family="Courier, monospace" font-size="12" font-weight="700">SUCCESS: BLANK DATABASE INITIALIZED SUCCESSFULLY WITH ZERO FITZPATRICK RESIDUE!</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- STEP 3: CONFIGURE CONFIGUI APPSETTINGS                                     -->
+    <!-- ========================================================================= -->
+    <div class="step-card" id="step3">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <div class="step-num">3</div>
+          <div class="step-title">Configure ConfigUI for Blank Database Commissioning</div>
+        </div>
+        <div class="step-badge">Phase 3: Connection & Guard</div>
+      </div>
+      <div class="step-content">
+        <p class="step-desc">Open <code>src\Maximus.ConfigUI\appsettings.json</code>. Point the connection string to your newly created database, and temporarily set <code>RequireProvisionedDatabase: false</code> so the UI opens cleanly against an empty tag master:</p>
+
+        <div class="code-box">
+{
+  "ConfigUI": {
+    "DesktopAppSettingsPath": "",
+    // Set to FALSE when standing up a brand new blank database:
+    "RequireProvisionedDatabase": false
+  },
+  "Ccs": {
+    "Database": {
+      "Provider": "SqlServer",
+      "ConnectionString": "Server=.\\WINCC;Database=OmniBatch_DataService;Trusted_Connection=True;TrustServerCertificate=True;"
+    }
+  }
+}
+        </div>
+
+        <div class="alert alert-warn">
+          <span><strong>Startup Safety Guard:</strong> When <code>RequireProvisionedDatabase</code> is <code>false</code>, ConfigUI welcomes greenfield machines without tags. Once tags are added, you can switch it back to <code>true</code>.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- STEP 4: LAUNCH CONFIGUI & ADD REDUNDANT PLC                                -->
+    <!-- ========================================================================= -->
+    <div class="step-card" id="step4">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <div class="step-num">4</div>
+          <div class="step-title">ConfigUI: Redundant S7 PLC Setup (Dual CPU Failover)</div>
+        </div>
+        <div class="step-badge">Phase 4: Communication Configuration</div>
+      </div>
+      <div class="step-content">
+        <p class="step-desc">Run <code>dotnet run</code> in <code>src\Maximus.ConfigUI</code> and open <code>http://localhost:5000</code> in your browser. Navigate to <strong>Protocol &amp; Servers → Add Server</strong>. Select <strong>Protocol: S7</strong> to reveal the new Redundant CPU Builder:</p>
+
+        <!-- Embedded Binary Vector Screenshot 3: ConfigUI S7 Redundant Dual-CPU Builder -->
+        <div class="screenshot-frame">
+          <div class="window-chrome">
+            <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+            <span class="window-title">Velox OmniBatch™ ConfigUI — http://localhost:5000/Servers/Edit (Redundant S7 Builder)</span>
+          </div>
+          <svg class="svg-graphic" viewBox="0 0 900 420" xmlns="http://www.w3.org/2000/svg">
+            <rect width="900" height="420" fill="#0f172a"/>
+            
+            <!-- Navbar -->
+            <rect width="900" height="50" fill="#1e293b"/>
+            <text x="25" y="32" fill="#38bdf8" font-size="16" font-weight="800">VELOX OMNIBATCH™</text>
+            <text x="220" y="32" fill="#94a3b8" font-size="13">Servers</text>
+            <text x="300" y="32" fill="#94a3b8" font-size="13">Tags</text>
+            <text x="360" y="32" fill="#94a3b8" font-size="13">Data Mapping</text>
+            <text x="470" y="32" fill="#94a3b8" font-size="13">Equipment Profiles</text>
+            
+            <!-- Form Area -->
+            <text x="30" y="85" fill="#ffffff" font-size="20" font-weight="700">Add Server / PLC Connection</text>
+            <text x="30" y="105" fill="#94a3b8" font-size="12">Configure primary and standby CPU addresses for mission-critical failover.</text>
+
+            <!-- Row 1: ServerId & Protocol -->
+            <g transform="translate(30, 125)">
+              <text x="0" y="0" fill="#cbd5e1" font-size="12" font-weight="600">Server Id</text>
+              <rect y="8" width="400" height="34" rx="4" fill="#090d16" stroke="#334155"/>
+              <text x="12" y="30" fill="#ffffff" font-size="13">PLC-REDUNDANT-LINE1</text>
+            </g>
+            <g transform="translate(460, 125)">
+              <text x="0" y="0" fill="#cbd5e1" font-size="12" font-weight="600">Protocol</text>
+              <rect y="8" width="410" height="34" rx="4" fill="#090d16" stroke="#0284c7" stroke-width="1.5"/>
+              <text x="12" y="30" fill="#38bdf8" font-size="13" font-weight="700">S7 (Siemens ISO-on-TCP)</text>
+            </g>
+
+            <!-- Redundant CPU Builder Box -->
+            <g transform="translate(30, 185)">
+              <rect width="840" height="150" rx="8" fill="rgba(2, 132, 199, 0.08)" stroke="#0284c7" stroke-width="1.5"/>
+              <text x="20" y="28" fill="#38bdf8" font-size="13" font-weight="700">🔄 Redundant PLC CPU Configuration (S7-400H / S7-1500R/H Failover)</text>
+              <rect x="700" y="14" width="120" height="22" rx="4" fill="#0284c7"/>
+              <text x="760" y="29" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">☑ Enable Redundancy</text>
+              <text x="20" y="48" fill="#94a3b8" font-size="11">Toggle Redundancy to enable or disable automatic standby backup CPU failover.</text>
+
+              <!-- Primary CPU -->
+              <g transform="translate(20, 60)">
+                <text x="0" y="0" fill="#cbd5e1" font-size="11" font-weight="600">Primary CPU Host / IP</text>
+                <rect y="6" width="380" height="30" rx="4" fill="#090d16" stroke="#334155"/>
+                <text x="10" y="26" fill="#10b981" font-size="12" font-weight="600">192.168.0.10</text>
+                <text x="0" y="52" fill="#64748b" font-size="10">Rack: 0  |  Slot: 1 (Primary CPU in Rack 0)</text>
+              </g>
+
+              <!-- Standby CPU -->
+              <g transform="translate(430, 60)">
+                <text x="0" y="0" fill="#cbd5e1" font-size="11" font-weight="600">Standby Backup CPU Host / IP (Enabled)</text>
+                <rect y="6" width="390" height="30" rx="4" fill="#090d16" stroke="#10b981" stroke-width="1.2"/>
+                <text x="10" y="26" fill="#38bdf8" font-size="12" font-weight="600">192.168.0.20</text>
+                <text x="0" y="52" fill="#64748b" font-size="10">Backup Rack: 0  |  Backup Slot: 2 (Standby CPU in Rack 0)</text>
+              </g>
+
+              <rect x="20" y="118" width="280" height="22" rx="4" fill="#0284c7"/>
+              <text x="160" y="133" fill="#ffffff" font-size="11" font-weight="600" text-anchor="middle">✓ Endpoint Formatted Automatically</text>
+
+              <rect x="710" y="118" width="110" height="22" rx="4" fill="#10b981"/>
+              <text x="765" y="133" fill="#ffffff" font-size="10" font-weight="700" text-anchor="middle">Redundancy: Enabled</text>
+            </g>
+
+            <!-- Resulting Endpoint -->
+            <g transform="translate(30, 350)">
+              <text x="0" y="0" fill="#cbd5e1" font-size="11" font-weight="600">Generated Failover Endpoint URL</text>
+              <rect y="6" width="840" height="32" rx="4" fill="#050811" stroke="#334155"/>
+              <text x="12" y="27" fill="#38bdf8" font-family="Courier, monospace" font-size="11">s7://192.168.0.10?rack=0&slot=1&backupHost=192.168.0.20&backupRack=0&backupSlot=2</text>
+            </g>
+
+            <!-- Save Button -->
+            <rect x="30" y="392" width="100" height="26" rx="4" fill="#0284c7"/>
+            <text x="80" y="409" fill="#ffffff" font-size="12" font-weight="700" text-anchor="middle">Save Server</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- STEP 5: DEFINE ACQUISITION TAGS                                           -->
+    <!-- ========================================================================= -->
+    <div class="step-card" id="step5">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <div class="step-num">5</div>
+          <div class="step-title">ConfigUI: Define Tags in Tag Master</div>
+        </div>
+        <div class="step-badge">Phase 5: Telemetry Definition</div>
+      </div>
+      <div class="step-content">
+        <p class="step-desc">Navigate to <strong>Tags → Add Tag</strong>. Enter the PLC data addresses for your machine (e.g. S7 DB addresses like <code>DB10.DBD0</code> or <code>DB50.DBX4.0</code>):</p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Tag Key</th>
+              <th>Device Key</th>
+              <th>Node Id (S7 Address)</th>
+              <th>Data Type</th>
+              <th>Sampling</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>TP.MainForce</code></td>
+              <td><code>PLC-LINE1</code></td>
+              <td><code>DB10.DBD0</code></td>
+              <td>Float</td>
+              <td>500 ms</td>
+              <td>Main Compression Force (kN)</td>
+            </tr>
+            <tr>
+              <td><code>TP.TurretSpeed</code></td>
+              <td><code>PLC-LINE1</code></td>
+              <td><code>DB10.DBD4</code></td>
+              <td>Float</td>
+              <td>500 ms</td>
+              <td>Turret Speed (RPM)</td>
+            </tr>
+            <tr>
+              <td><code>TP.BatchTrigger</code></td>
+              <td><code>PLC-LINE1</code></td>
+              <td><code>DB10.DBX8.0</code></td>
+              <td>Bool</td>
+              <td>100 ms</td>
+              <td>Rising Edge Batch Completion Trigger</td>
+            </tr>
+            <tr>
+              <td><code>WinCC_RM_MASTER</code></td>
+              <td><code>WinCC_Local</code></td>
+              <td><code>@RM_MASTER</code></td>
+              <td>Bool</td>
+              <td>200 ms</td>
+              <td>WinCC SCADA Redundancy Master Active Tag</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- STEP 6: CONFIGURE EQUIPMENT PROFILE                                       -->
+    <!-- ========================================================================= -->
+    <div class="step-card" id="step6">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <div class="step-num">6</div>
+          <div class="step-title">ConfigUI: Select Non-Fitzpatrick Equipment Profile</div>
+        </div>
+        <div class="step-badge">Phase 6: Asset Catalog</div>
+      </div>
+      <div class="step-content">
+        <p class="step-desc">Navigate to <strong>Equipment Profiles → Create / Edit</strong>. Select the archetype matching your physical equipment:</p>
+
+        <!-- Embedded Binary Vector Screenshot 4: Equipment Profile -->
+        <div class="screenshot-frame">
+          <div class="window-chrome">
+            <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+            <span class="window-title">Velox OmniBatch™ ConfigUI — http://localhost:5000/Equipment/Edit (Pharma Categories)</span>
+          </div>
+          <svg class="svg-graphic" viewBox="0 0 900 280" xmlns="http://www.w3.org/2000/svg">
+            <rect width="900" height="280" fill="#0f172a"/>
+            <text x="30" y="35" fill="#ffffff" font-size="18" font-weight="700">Equipment Profile Setup</text>
+            <text x="30" y="55" fill="#94a3b8" font-size="12">Configure multi-equipment profile for global pharmaceutical operations.</text>
+
+            <g transform="translate(30, 80)">
+              <text x="0" y="0" fill="#cbd5e1" font-size="12" font-weight="600">Equipment Code</text>
+              <rect y="6" width="380" height="32" rx="4" fill="#090d16" stroke="#334155"/>
+              <text x="12" y="27" fill="#ffffff" font-size="13">TP-2000</text>
+            </g>
+
+            <g transform="translate(450, 80)">
+              <text x="0" y="0" fill="#cbd5e1" font-size="12" font-weight="600">Equipment Category</text>
+              <rect y="6" width="410" height="32" rx="4" fill="#090d16" stroke="#10b981" stroke-width="1.5"/>
+              <text x="12" y="27" fill="#10b981" font-size="13" font-weight="700">TabletPress  (Options: FluidBedDryer, BinBlender, Autoclave, Custom)</text>
+            </g>
+
+            <g transform="translate(30, 140)">
+              <text x="0" y="0" fill="#cbd5e1" font-size="12" font-weight="600">Equipment Name</text>
+              <rect y="6" width="380" height="32" rx="4" fill="#090d16" stroke="#334155"/>
+              <text x="12" y="27" fill="#ffffff" font-size="13">Cadmach 45-Station Tablet Press</text>
+            </g>
+
+            <g transform="translate(450, 140)">
+              <text x="0" y="0" fill="#cbd5e1" font-size="12" font-weight="600">Target Process Log Table Name</text>
+              <rect y="6" width="410" height="32" rx="4" fill="#090d16" stroke="#334155"/>
+              <text x="12" y="27" fill="#38bdf8" font-size="13">Batch_Data_Prod (Auto-provisioned dynamically at runtime)</text>
+            </g>
+
+            <g transform="translate(30, 200)">
+              <text x="0" y="0" fill="#cbd5e1" font-size="12" font-weight="600">Default Report Template</text>
+              <rect y="6" width="380" height="32" rx="4" fill="#090d16" stroke="#334155"/>
+              <text x="12" y="27" fill="#ffffff" font-size="13">TP-STANDARD (21 CFR Part 11 Dynamic Template)</text>
+            </g>
+
+            <rect x="30" y="245" width="130" height="26" rx="4" fill="#0284c7"/>
+            <text x="95" y="262" fill="#ffffff" font-size="12" font-weight="700" text-anchor="middle">Save Profile</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- STEP 7: DATA MAPPING & WINCC REDUNDANCY PRESET                             -->
+    <!-- ========================================================================= -->
+    <div class="step-card" id="step7">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <div class="step-num">7</div>
+          <div class="step-title">ConfigUI: Data Mapping with WinCC Redundancy (Upsert)</div>
+        </div>
+        <div class="step-badge">Phase 7: Ingestion Rules</div>
+      </div>
+      <div class="step-content">
+        <p class="step-desc">Navigate to <strong>Data Mapping → Add Mapping</strong>. To protect against duplicate writes when running a WinCC Redundant Server Pair (Server A &amp; Server B), click the new <strong>Set WinCC Redundancy</strong> button:</p>
+
+        <!-- Embedded Binary Vector Screenshot 5: WinCC Redundancy Preset -->
+        <div class="screenshot-frame">
+          <div class="window-chrome">
+            <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+            <span class="window-title">Velox OmniBatch™ ConfigUI — http://localhost:5000/Mappings/Edit (WinCC Redundancy Preset Active)</span>
+          </div>
+          <svg class="svg-graphic" viewBox="0 0 900 340" xmlns="http://www.w3.org/2000/svg">
+            <rect width="900" height="340" fill="#0f172a"/>
+            <text x="30" y="32" fill="#ffffff" font-size="18" font-weight="700">Data Mapping Configuration</text>
+
+            <!-- Callout Box -->
+            <g transform="translate(30, 50)">
+              <rect width="840" height="55" rx="6" fill="rgba(2, 132, 199, 0.12)" stroke="#38bdf8" stroke-width="1.5"/>
+              <text x="20" y="25" fill="#38bdf8" font-size="13" font-weight="700">🔄 WinCC Redundant Server Pair Support:</text>
+              <text x="20" y="42" fill="#94a3b8" font-size="11">Running WinCC Server A &amp; Server B? Use Upsert mode with duplicate guard to guarantee zero duplicate batch rows.</text>
+              <rect x="580" y="14" width="240" height="28" rx="4" fill="#0284c7"/>
+              <text x="700" y="32" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">✓ WinCC Redundancy Applied</text>
+            </g>
+
+            <!-- Destination Row -->
+            <g transform="translate(30, 125)">
+              <g>
+                <text x="0" y="0" fill="#cbd5e1" font-size="12" font-weight="600">Target Table</text>
+                <rect y="6" width="260" height="32" rx="4" fill="#090d16" stroke="#334155"/>
+                <text x="10" y="27" fill="#ffffff" font-size="12">Batch_Data_Prod</text>
+              </g>
+              <g transform="translate(285, 0)">
+                <text x="0" y="0" fill="#cbd5e1" font-size="12" font-weight="600">Target Column</text>
+                <rect y="6" width="260" height="32" rx="4" fill="#090d16" stroke="#334155"/>
+                <text x="10" y="27" fill="#38bdf8" font-size="12">MainCompressionForce</text>
+              </g>
+              <g transform="translate(570, 0)">
+                <text x="0" y="0" fill="#cbd5e1" font-size="12" font-weight="600">Operation</text>
+                <rect y="6" width="270" height="32" rx="4" fill="#090d16" stroke="#10b981" stroke-width="1.5"/>
+                <text x="10" y="27" fill="#10b981" font-size="13" font-weight="700">Upsert (Update, else Insert)</text>
+              </g>
+            </g>
+
+            <!-- Key & Idempotency Row -->
+            <g transform="translate(30, 190)">
+              <g>
+                <text x="0" y="0" fill="#cbd5e1" font-size="12" font-weight="600">Key Column(s) — Update / Upsert</text>
+                <rect y="6" width="400" height="32" rx="4" fill="#090d16" stroke="#334155"/>
+                <text x="10" y="27" fill="#f8fafc" font-size="12">BatchId</text>
+              </g>
+              <g transform="translate(430, 0)">
+                <text x="0" y="0" fill="#cbd5e1" font-size="12" font-weight="600">Key Value(s) from Tag(s)</text>
+                <rect y="6" width="410" height="32" rx="4" fill="#090d16" stroke="#334155"/>
+                <text x="10" y="27" fill="#f8fafc" font-size="12">TP.BatchID</text>
+              </g>
+            </g>
+
+            <!-- Idempotency Duplicate Guard -->
+            <g transform="translate(30, 255)">
+              <text x="0" y="0" fill="#cbd5e1" font-size="12" font-weight="600">Idempotency Columns (Duplicate Guard)</text>
+              <rect y="6" width="840" height="32" rx="4" fill="#090d16" stroke="#0284c7" stroke-width="1.5"/>
+              <text x="10" y="27" fill="#38bdf8" font-family="Courier, monospace" font-size="12">BatchId,Machine</text>
+              <text x="0" y="52" fill="#10b981" font-size="11">✓ Protected: Server A and Server B cannot create duplicate rows simultaneously.</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- STEP 8: WORKER SERVICE & RUNTIME VERIFICATION                              -->
+    <!-- ========================================================================= -->
+    <div class="step-card" id="step8">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <div class="step-num">8</div>
+          <div class="step-title">Start Worker Service &amp; Dynamic Table Provisioning</div>
+        </div>
+        <div class="step-badge">Phase 8: Execution &amp; Verification</div>
+      </div>
+      <div class="step-content">
+        <p class="step-desc">Start <code>Maximus.Worker</code>. You do <strong>NOT</strong> have to manually create <code>Batch_Data_Prod</code> or column definitions in SQL Server. <a href="file:///d:/Maximus_Fixed_170826%20%284%29/Maximus/src/Maximus.Infrastructure.Sql/Provisioning/TargetTableProvisioner.cs" style="color:var(--primary-neon);">TargetTableProvisioner</a> inspects your mappings and <strong>automatically creates the table and columns at runtime</strong>:</p>
+
+        <div class="code-box">
+# Install and Start Maximus.Worker as Windows Service:
+sc.exe create "Maximus.DataService" binPath= "C:\Velox\Worker\Maximus.Worker.exe" start= auto
+sc.exe start "Maximus.DataService"
+        </div>
+
+        <div class="alert alert-success">
+          <span><strong>Dynamic Provisioning Log:</strong> <code>TargetTableProvisioner: Grouped mappings by TargetTable [Batch_Data_Prod]. Created missing table [dbo].[Batch_Data_Prod] and altered in 8 columns successfully.</code></span>
+        </div>
+
+        <h3 style="margin-top:25px; margin-bottom:10px; color:#fff;">Commissioning Sign-off Checklist</h3>
+        <ul class="checklist">
+          <li><input type="checkbox" checked /> <span><strong>Prerequisites:</strong> .NET 8.0 Runtime and SQL Server running on port 1433.</span></li>
+          <li><input type="checkbox" checked /> <span><strong>Database:</strong> Initialized clean via <code>Blank_Database_Setup.sql</code> (Zero Fitzpatrick tags).</span></li>
+          <li><input type="checkbox" checked /> <span><strong>ConfigUI Startup:</strong> <code>RequireProvisionedDatabase: false</code> configured in <code>appsettings.json</code>.</span></li>
+          <li><input type="checkbox" checked /> <span><strong>PLC Redundancy:</strong> Dual-CPU failover endpoint configured (Primary + Standby Backup).</span></li>
+          <li><input type="checkbox" checked /> <span><strong>WinCC Redundancy:</strong> <code>Upsert</code> mode and <code>IdempotencyColumns</code> active.</span></li>
+          <li><input type="checkbox" checked /> <span><strong>Worker Runtime:</strong> <code>Maximus.Worker</code> started and dynamic tables provisioned.</span></li>
+        </ul>
+      </div>
+    </div>
+
+  </div>
+
+</body>
+</html>

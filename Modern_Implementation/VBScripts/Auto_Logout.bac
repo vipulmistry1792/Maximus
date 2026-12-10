@@ -1,0 +1,15 @@
+' ============================================================
+' Action: Auto_Logout.bac
+' Trigger: Cyclic -> 1 Second (CRITICAL: Must be 1s for accurate second counting)
+' Target: WinCC Global Scripts -> Actions
+' Note: On WinCC Server-Client, this must run locally on each Client Runtime
+' Ensure "Global Script Runtime" is enabled in Computer Properties -> Startup
+' ============================================================
+
+Option Explicit
+
+Function action
+    On Error Resume Next
+    Call AutoLogoutCheck()
+    action = 0
+End Function

@@ -1,0 +1,51 @@
+@model List<ServerConfiguration>
+@{ ViewData["Title"] = "Protocol & Servers"; }
+<div class="actions">
+    <div><h1>Protocol &amp; Servers</h1><p class="lead">Choose the protocol per server: Simulation, OPC DA, OPC UA, Siemens S7, Modbus TCP/RTU, EtherNet/IP, MQTT, or BACnet/IP.</p></div>
+    <div style="display:flex; gap:8px;">
+        <a class="btn btn-secondary" asp-controller="Tags" asp-action="ImportWinCc">📥 Import WinCC (.txt / .xlsx)</a>
+        <a class="btn btn-primary" asp-action="Create">Add server</a>
+    </div>
+</div>
+
+<div class="table-responsive">
+<table>
+    <thead>
+    <tr><th>Server Id</th><th>Protocol</th><th>Endpoint</th><th>Poll / Reconnect</th><th>Status</th><th></th></tr>
+    </thead>
+    <tbody>
+    @foreach (var s in Model)
+    {
+        <tr>
+            <td><strong>@s.ServerId</strong><div class="muted">@s.Name</div></td>
+            <td><span class="badge proto">@s.Protocol</span></td>
+            <td>
+                <code>@(s.EndpointUrl ?? "—")</code>
+                @if (!string.IsNullOrEmpty(s.EndpointUrl) && (s.EndpointUrl.Contains("backupHost", StringComparison.OrdinalIgnoreCase) || s.EndpointUrl.Contains(",")))
+                {
+                    <span class="badge" style="background:#2e7d32;color:white;font-size:0.75rem;margin-left:4px;" title="Primary / Standby Failover configured">Failover</span>
+                }
+                @if ((s.Protocol == "Mqtt" || s.Protocol == "Ua") && (s.UseSecurity || (s.EndpointUrl?.StartsWith("mqtts://", StringComparison.OrdinalIgnoreCase) ?? false)))
+                {
+                    <span class="badge" style="background:#0284c7;color:white;font-size:0.75rem;margin-left:4px;" title="Encrypted Transport">TLS/Sec</span>
+                }
+            </td>
+            <td class="muted">@s.PollIntervalMs ms / @s.ReconnectDelayMs ms</td>
+            <td><span class="badge @(s.Enabled ? "on" : "off")">@(s.Enabled ? "Enabled" : "Disabled")</span></td>
+            <td>
+                <a class="btn btn-secondary btn-sm" asp-action="Edit" asp-route-id="@s.Id">Edit</a>
+                <form class="inline" asp-action="Toggle" asp-route-id="@s.Id" method="post">
+                    @Html.AntiForgeryToken()
+                    <button class="btn btn-secondary btn-sm" type="submit">@(s.Enabled ? "Disable" : "Enable")</button>
+                </form>
+                <form class="inline" asp-action="Delete" asp-route-id="@s.Id" method="post" onsubmit="return confirm('Delete this server?');">
+                    @Html.AntiForgeryToken()
+                    <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                </form>
+            </td>
+        </tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="6" class="muted" style="text-align:center;padding:24px;">No servers configured. Click <strong>Add server</strong> or <strong>Import WinCC</strong> to get started.</td></tr> }
+    </tbody>
+</table>
+</div>

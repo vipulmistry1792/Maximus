@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Maximus Data Service &amp; Reporting — Installation &amp; User Manual</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --ink: #0f172a;
+    --muted: #475569;
+    --border: #e2e8f0;
+    --primary: #1e3a8a;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --ok: #166534;
+    --ok-bg: #dcfce7;
+    --warn: #92400e;
+    --warn-bg: #fef3c7;
+    --danger: #991b1b;
+    --danger-bg: #fee2e2;
+    --code-bg: #0f172a;
+    --code-ink: #e2e8f0;
+    --sidebar-w: 280px;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+    font-size: 15px;
+  }
+
+  /* Layout */
+  .layout { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: var(--sidebar-w);
+    background: #0f172a;
+    color: #e2e8f0;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    overflow-y: auto;
+    padding: 20px 16px 32px;
+    border-right: 1px solid #1e293b;
+    z-index: 20;
+  }
+  .brand {
+    padding-bottom: 14px;
+    border-bottom: 1px solid #1e293b;
+    margin-bottom: 14px;
+  }
+  .brand .badge {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+  }
+  .brand h1 {
+    font-size: 17px;
+    margin: 8px 0 2px;
+    color: #fff;
+    line-height: 1.3;
+  }
+  .brand p { margin: 0; font-size: 12px; color: #94a3b8; }
+
+  .search-box {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: #fff;
+    font-size: 13px;
+    margin-bottom: 14px;
+    outline: none;
+  }
+  .search-box:focus { border-color: #60a5fa; }
+
+  .nav-group { margin-bottom: 14px; }
+  .nav-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: #64748b;
+    font-weight: 700;
+    margin: 10px 8px 4px;
+  }
+  .nav-link {
+    display: block;
+    color: #cbd5e1;
+    text-decoration: none;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 13.5px;
+    transition: background .15s, color .15s;
+  }
+  .nav-link:hover, .nav-link.active {
+    background: #1e293b;
+    color: #fff;
+  }
+  .nav-link.sub { padding-left: 20px; font-size: 12.8px; color: #94a3b8; }
+
+  .content {
+    margin-left: var(--sidebar-w);
+    flex: 1;
+    padding: 28px 40px 64px;
+    max-width: 1180px;
+  }
+
+  .hero {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #fff;
+    padding: 28px 32px;
+    border-radius: 12px;
+    margin-bottom: 24px;
+    box-shadow: 0 6px 20px rgba(15,23,42,.12);
+  }
+  .hero h2 { margin: 0 0 8px; font-size: 26px; }
+  .hero p { margin: 0 0 16px; color: #dbeafe; max-width: 800px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 14px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    text-decoration: none;
+  }
+  .btn-primary { background: #2563eb; color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-ghost { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.25); }
+  .btn-ghost:hover { background: rgba(255,255,255,.22); }
+
+  section.manual-sec {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px 28px;
+    margin-bottom: 22px;
+    box-shadow: 0 1px 3px rgba(15,23,42,.04);
+  }
+  section.manual-sec h2 {
+    margin: 0 0 12px;
+    font-size: 20px;
+    color: var(--primary);
+    border-bottom: 2px solid var(--accent-soft);
+    padding-bottom: 8px;
+  }
+  section.manual-sec h3 {
+    margin: 20px 0 8px;
+    font-size: 16px;
+    color: var(--ink);
+  }
+  section.manual-sec h4 {
+    margin: 14px 0 6px;
+    font-size: 14.5px;
+    color: var(--muted);
+  }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 12px 0; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 12px 0; }
+
+  .card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    background: #fcfdff;
+  }
+  .card .tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--accent-soft);
+    color: var(--primary);
+    margin-bottom: 6px;
+  }
+  .card h4 { margin: 2px 0 6px; color: var(--ink); font-size: 15px; }
+  .card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
+  .callout {
+    border-left: 4px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 12px 16px;
+    border-radius: 0 8px 8px 0;
+    margin: 14px 0;
+    font-size: 14px;
+  }
+  .callout.ok { border-color: #16a34a; background: var(--ok-bg); color: var(--ok); }
+  .callout.warn { border-color: #d97706; background: var(--warn-bg); color: var(--warn); }
+  .callout.danger { border-color: #dc2626; background: var(--danger-bg); color: var(--danger); }
+  .callout strong { display: block; margin-bottom: 2px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 13.5px;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: #f1f5f9;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  tr:nth-child(even) td { background: #fafafa; }
+
+  code {
+    background: #f1f5f9;
+    color: #0f172a;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: Consolas, "Cascadia Code", monospace;
+    font-size: 13px;
+  }
+  .code-wrap { position: relative; margin: 10px 0 14px; }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-ink);
+    padding: 14px 16px;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-family: Consolas, "Cascadia Code", monospace;
+    font-size: 12.8px;
+    line-height: 1.5;
+    margin: 0;
+  }
+  .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 5px;
+    padding: 3px 9px;
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { background: #334155; }
+
+  .step-list { list-style: none; padding: 0; margin: 10px 0; counter-reset: st; }
+  .step-list > li {
+    counter-increment: st;
+    position: relative;
+    padding: 10px 14px 10px 46px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    background: #fff;
+  }
+  .step-list > li::before {
+    content: counter(st);
+    position: absolute;
+    left: 12px; top: 10px;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin: 14px 0 12px; flex-wrap: wrap; }
+  .tab-btn {
+    padding: 7px 14px;
+    border: 1px solid transparent;
+    border-bottom: none;
+    background: #f1f5f9;
+    border-radius: 6px 6px 0 0;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .tab-btn.active {
+    background: #fff;
+    color: var(--primary);
+    border-color: var(--border);
+    margin-bottom: -1px;
+    border-bottom: 1px solid #fff;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .arch-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    overflow-x: auto;
+    text-align: center;
+  }
+
+  .checklist label { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; cursor: pointer; font-size: 14px; }
+  .checklist input[type="checkbox"] { margin-top: 4px; width: 16px; height: 16px; }
+
+  .hidden-by-search { display: none !important; }
+
+  @media (max-width: 960px) {
+    .sidebar { position: static; width: 100%; height: auto; }
+    .layout { flex-direction: column; }
+    .content { margin-left: 0; padding: 18px; }
+  }
+  @media print {
+    .sidebar, .hero-actions, .copy-btn, .search-box { display: none !important; }
+    .content { margin-left: 0; max-width: 100%; padding: 0; }
+    section.manual-sec { break-inside: avoid; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="badge">Offline Manual v1.0</span>
+      <h1>Maximus Data Service &amp; Reporting Suite</h1>
+      <p>Installation, Configuration &amp; Operations</p>
+    </div>
+
+    <input id="manualSearch" class="search-box" type="search" placeholder="Search manual (e.g. WinCC, INI, S7, Alarm)..." />
+
+    <div class="nav-group">
+      <div class="nav-title">1. Overview &amp; Package</div>
+      <a class="nav-link" href="#overview">System Architecture</a>
+      <a class="nav-link" href="#package-contents">Package Folder Layout</a>
+      <a class="nav-link" href="#prerequisites">Target PC Prerequisites</a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-title">2. New PC Installation</div>
+      <a class="nav-link" href="#step1-db">Step 1: Restore Database</a>
+      <a class="nav-link" href="#step2-worker">Step 2: Install Maximus.DataService</a>
+      <a class="nav-link" href="#step3-configui">Step 3: Launch Maximus.ConfigUI</a>
+      <a class="nav-link" href="#step4-wincc">Step 4: Register WinCC Control</a>
+      <a class="nav-link" href="#install-checklist">Go-Live Checklist</a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-title">3. Using Maximus.ConfigUI</div>
+      <a class="nav-link" href="#ui-servers">Protocol &amp; Servers</a>
+      <a class="nav-link" href="#ui-tags">Tags &amp; WinCC Importer</a>
+      <a class="nav-link" href="#ui-mapping">Data Mapping &amp; Batches</a>
+      <a class="nav-link" href="#ui-logging">Alarms, Logging &amp; Post-Actions</a>
+      <a class="nav-link" href="#ui-equipment">Equipment, Templates &amp; Licensing</a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-title">4. Using WinCC Reporting</div>
+      <a class="nav-link" href="#rep-runtime">Generating Reports in Runtime</a>
+      <a class="nav-link" href="#rep-formats">Templates &amp; Header Fields</a>
+      <a class="nav-link" href="#rep-alarms">WinCC Rotating Alarms (*_ALG_*)</a>
+      <a class="nav-link" href="#rep-ini">INI Config &amp; Security</a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-title">5. Operations &amp; Support</div>
+      <a class="nav-link" href="#sql-scripts">SQL Scripts Reference</a>
+      <a class="nav-link" href="#troubleshooting">Troubleshooting Guide</a>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="content">
+    <div class="hero">
+      <h2>Maximus Data Service, ConfigUI &amp; Blender WinCC Reporting</h2>
+      <p>
+        Complete offline installation and operator handbook for deploying <code>CCS_Blender</code> (SQL Server),
+        <code>Maximus.Worker</code> (<code>Maximus.DataService.exe</code>), <code>Maximus.ConfigUI</code>, and
+        <code>Maximus.Reporting.BlenderWinCC</code> on this PC or another plant workstation.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#step1-db">Start Installation Guide</a>
+        <a class="btn btn-ghost" href="#ui-tags">WinCC Tag Importer Guide</a>
+        <a class="btn btn-ghost" href="#rep-alarms">Alarm Archive (*_ALG_*) Setup</a>
+        <button class="btn btn-ghost" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+    </div>
+
+    <!-- 1. OVERVIEW -->
+    <section id="overview" class="manual-sec">
+      <h2>1. System Overview &amp; Architecture</h2>
+      <p>
+        The CCS suite collects live process tags, batch events, alarms, and audit data from PLCs/SCADA (Siemens S7, OPC DA, OPC UA, or Simulation), stores GMP-compliant batch and trend records in SQL Server, provides a web UI for engineering configuration, and renders batch/alarm/audit reports directly inside Siemens WinCC Runtime.
+      </p>
+
+      <div class="grid-4">
+        <div class="card">
+          <span class="tag">01_Database</span>
+          <h4>SQL Server (CCS_Blender)</h4>
+          <p>Central database storing tag config, mappings, <code>Batch_Summary</code>, <code>Blender_Stages</code>, <code>DataLog_Blender</code>, and audit/alarm logs.</p>
+        </div>
+        <div class="card">
+          <span class="tag">02_Maximus.Worker</span>
+          <h4>Maximus.DataService.exe</h4>
+          <p>.NET 8 Windows Service reading PLC/OPC tags and writing batch snapshots, continuous logs, and CSV backups.</p>
+        </div>
+        <div class="card">
+          <span class="tag">03_Maximus.ConfigUI</span>
+          <h4>Maximus.ConfigUI.exe</h4>
+          <p>Web configuration portal on port <code>5000</code> for servers, selective WinCC tag import, mappings, and templates.</p>
+        </div>
+        <div class="card">
+          <span class="tag">04_Maximus.Reporting</span>
+          <h4>BlenderWinCC Control</h4>
+          <p>.NET 4.8 COM-visible WinCC <code>.NET Control</code> rendering Batch, Rotating Alarm (<code>*_ALG_*</code>), and Audit reports.</p>
+        </div>
+      </div>
+
+      <div class="arch-box">
+        <svg viewBox="0 0 900 220" width="100%" height="210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CCS Architecture Diagram">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+            </marker>
+          </defs>
+          <!-- PLC / SCADA -->
+          <rect x="20" y="30" width="170" height="75" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+          <text x="105" y="58" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">PLC / WinCC SCADA</text>
+          <text x="105" y="77" text-anchor="middle" font-size="11" fill="#475569">S7 / OPC DA / OPC UA</text>
+          <text x="105" y="93" text-anchor="middle" font-size="11" fill="#475569">WinCC *_ALG_* Archives</text>
+
+          <!-- Worker -->
+          <rect x="255" y="25" width="190" height="80" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+          <text x="350" y="54" text-anchor="middle" font-size="13" font-weight="700" fill="#166534">Maximus.DataService.exe</text>
+          <text x="350" y="73" text-anchor="middle" font-size="11" fill="#166534">Windows Service (:8080)</text>
+          <text x="350" y="90" text-anchor="middle" font-size="11" fill="#166534">Tag Poll + Batch + CSV</text>
+
+          <!-- SQL -->
+          <rect x="515" y="25" width="180" height="80" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+          <text x="605" y="54" text-anchor="middle" font-size="13" font-weight="700" fill="#92400e">SQL Server (:1433)</text>
+          <text x="605" y="73" text-anchor="middle" font-size="11" fill="#92400e">CCS_Blender Database</text>
+          <text x="605" y="90" text-anchor="middle" font-size="11" fill="#92400e">Batch_Summary, Stages</text>
+
+          <!-- ConfigUI -->
+          <rect x="515" y="135" width="180" height="65" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+          <text x="605" y="162" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Maximus.ConfigUI.exe</text>
+          <text x="605" y="180" text-anchor="middle" font-size="11" fill="#475569">Web Admin UI (:5000)</text>
+
+          <!-- WinCC Report -->
+          <rect x="745" y="65" width="140" height="90" rx="8" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.5"/>
+          <text x="815" y="96" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4c1d95">WinCC Control</text>
+          <text x="815" y="114" text-anchor="middle" font-size="11" fill="#4c1d95">CcsReportControl</text>
+          <text x="815" y="131" text-anchor="middle" font-size="11" fill="#4c1d95">PDF / Print / SignOff</text>
+
+          <!-- Arrows -->
+          <line x1="190" y1="65" x2="250" y2="65" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow)"/>
+          <line x1="445" y1="65" x2="510" y2="65" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow)"/>
+          <line x1="605" y1="135" x2="605" y2="110" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow)"/>
+          <line x1="695" y1="75" x2="742" y2="95" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M 105 105 L 105 208 L 815 208 L 815 160" fill="none" stroke="#64748b" stroke-dasharray="5,4" stroke-width="1.5" marker-end="url(#arrow)"/>
+          <text x="430" y="203" text-anchor="middle" font-size="11" fill="#475569">WinCC Rotating Alarm Archive Query (*_ALG_* via master)</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- 2. PACKAGE CONTENTS -->
+    <section id="package-contents" class="manual-sec">
+      <h2>2. Deployment Package Contents</h2>
+      <p>Copy the entire <code>CCS_Deployment_Package</code> folder to a USB drive or network share, then paste it onto the target PC (recommended path: <code>C:\CCS_Deployment_Package\</code> or <code>D:\CCS\</code>).</p>
+
+      <table>
+        <thead>
+          <tr><th>Folder / File</th><th>Purpose</th><th>Target Runtime</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>01_Database\CCS_Blender.bak</code></td>
+            <td>Full SQL Server backup of <code>CCS_Blender</code> (schema, templates, Blender tables, and WinCC tags).</td>
+            <td>SQL Server 2016+</td>
+          </tr>
+          <tr>
+            <td><code>01_Database\Restore-Database.bat</code></td>
+            <td>Interactive PowerShell-based SQL restore helper (auto-resolves target PC MDF/LDF data paths).</td>
+            <td>Windows PowerShell + SQL</td>
+          </tr>
+          <tr>
+            <td><code>01_Database\Scripts\*.sql</code></td>
+            <td>15 SQL schema &amp; seed scripts (including <code>Blank_Database_Setup.sql</code> and <code>12_seed_blender_wincc_tags.sql</code>).</td>
+            <td>SSMS / <code>sqlcmd</code></td>
+          </tr>
+          <tr>
+            <td><code>02_Maximus.Worker\</code></td>
+            <td>Self-contained win-x64 publish of <code>Maximus.DataService.exe</code>, <code>appsettings.json</code>, <code>Install-Service.bat</code>, <code>Uninstall-Service.bat</code>, <code>Run-Console.bat</code>.</td>
+            <td>Bundled (.NET 8 included)</td>
+          </tr>
+          <tr>
+            <td><code>03_Maximus.ConfigUI\</code></td>
+            <td>Self-contained win-x64 publish of <code>Maximus.ConfigUI.exe</code>, <code>wwwroot\</code>, <code>appsettings.json</code>, <code>Run-ConfigUI.bat</code>.</td>
+            <td>Bundled (.NET 8 included)</td>
+          </tr>
+          <tr>
+            <td><code>04_Maximus.Reporting.BlenderWinCC\</code></td>
+            <td><code>Maximus.Reporting.BlenderWinCC.dll</code> + 42 DevExpress 22.2 DLLs, <code>Maximus.Reporting.BlenderWinCC.ini</code>, sample INIs, and <code>Register-WinCC-Control.bat</code>.</td>
+            <td>.NET Framework 4.8 + WinCC</td>
+          </tr>
+          <tr>
+            <td><code>CCS_User_And_Installation_Manual.html</code></td>
+            <td>This complete offline manual.</td>
+            <td>Any Browser</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 3. PREREQUISITES -->
+    <section id="prerequisites" class="manual-sec">
+      <h2>3. Target PC Prerequisites</h2>
+      <ul>
+        <li><strong>Operating System:</strong> Windows 10/11 (64-bit) or Windows Server 2016/2019/2022.</li>
+        <li><strong>SQL Server:</strong> Microsoft SQL Server 2016, 2017, 2019, or 2022 (Express or Standard; WinCC usually installs a local SQL instance).</li>
+        <li><strong>.NET 8 Runtime:</strong> <strong>NOT required separately</strong> — <code>Maximus.DataService.exe</code> and <code>Maximus.ConfigUI.exe</code> are published self-contained for <code>win-x64</code>.</li>
+        <li><strong>.NET Framework 4.8:</strong> Required for <code>Maximus.Reporting.BlenderWinCC.dll</code> (built into Windows 10 1903+ / Server 2022 and installed alongside WinCC).</li>
+        <li><strong>Local Disk Directories:</strong> Verify <code>appsettings.json</code> paths for logs/CSV/SQLite buffer (see Step 2 note if the target PC does not have a <code>D:\</code> drive).</li>
+        <li><strong>Administrator Rights:</strong> Required to install the Windows Service and register the WinCC <code>.NET Control</code> with <code>RegAsm.exe</code>.</li>
+      </ul>
+    </section>
+
+    <!-- STEP 1: DATABASE -->
+    <section id="step1-db" class="manual-sec">
+      <h2>4. Step 1 — Restore the SQL Server Database</h2>
+      <p>You can restore <code>CCS_Blender.bak</code> using the provided helper script or SQL Server Management Studio (SSMS).</p>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab(this, 'db-bat')">Option A: Restore-Database.bat (Recommended)</button>
+        <button class="tab-btn" onclick="switchTab(this, 'db-ssms')">Option B: SSMS GUI / T-SQL</button>
+        <button class="tab-btn" onclick="switchTab(this, 'db-blank')">Option C: Fresh Blank Database from SQL Scripts</button>
+      </div>
+
+      <div id="db-bat" class="tab-panel active">
+        <ol class="step-list">
+          <li>Copy <code>01_Database</code> to a local folder that the SQL Server service account can read (e.g., <code>C:\CCS_Deployment_Package\01_Database\</code>).</li>
+          <li>Double-click <code>Restore-Database.bat</code> (or run as Administrator).</li>
+          <li>Press <strong>Enter</strong> to accept the default SQL instance (<code>.</code>) and database name (<code>CCS_Blender</code>), or enter your WinCC SQL instance such as <code>.\WINCC</code> or <code>192.168.1.10\WINCC</code>.</li>
+          <li>Wait for <code>[OK] Completed restore of [CCS_Blender]</code>.</li>
+        </ol>
+        <div class="callout warn">
+          <strong>Permission Note:</strong>
+          If SQL Server fails with "Access is denied" reading the <code>.bak</code> file, move <code>CCS_Blender.bak</code> temporarily into SQL Server's backup folder (typically <code>C:\Program Files\Microsoft SQL Server\MSSQL16.MSSQLSERVER\MSSQL\Backup</code>) or restore via SSMS.
+        </div>
+      </div>
+
+      <div id="db-ssms" class="tab-panel">
+        <ol class="step-list">
+          <li>Open <strong>SSMS</strong> and connect to your target SQL Server instance.</li>
+          <li>Right-click <strong>Databases</strong> &rarr; <strong>Restore Database...</strong></li>
+          <li>Choose <strong>Device</strong> &rarr; browse to <code>01_Database\CCS_Blender.bak</code>.</li>
+          <li>Ensure Destination Database is <code>CCS_Blender</code>, check <strong>Overwrite existing database (WITH REPLACE)</strong> under <strong>Options</strong> if re-restoring, and click <strong>OK</strong>.</li>
+        </ol>
+      </div>
+
+      <div id="db-blank" class="tab-panel">
+        <p>To build an empty database without existing sample batches:</p>
+        <ol class="step-list">
+          <li>Create an empty database named <code>CCS_Blender</code> in SSMS.</li>
+          <li>Run <code>01_Database\Scripts\Blank_Database_Setup.sql</code> against <code>CCS_Blender</code>.</li>
+          <li>(Optional) Run <code>10_blender_report_tables.sql</code> and <code>12_seed_blender_wincc_tags.sql</code> if starting from standard Blender tables/tags.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- STEP 2: WORKER -->
+    <section id="step2-worker" class="manual-sec">
+      <h2>5. Step 2 — Configure &amp; Install Maximus.DataService (Worker)</h2>
+      <p>The Worker service runs continuously in the background, polling configured PLCs/OPC servers and writing batch, stage, log, and alarm records to SQL Server.</p>
+
+      <ol class="step-list">
+        <li>Copy <code>02_Maximus.Worker\</code> to its permanent install path on the target PC, for example <code>C:\CCS\Worker\</code>.</li>
+        <li>Open <code>C:\CCS\Worker\appsettings.json</code> in Notepad / VS Code and verify these 4 settings:
+          <ul>
+            <li><code>Ccs:Database:ConnectionString</code> &mdash; Defaults to <code>Server=.;Database=CCS_Blender;Trusted_Connection=True;TrustServerCertificate=True;</code>. If SQL Server uses a named instance or SQL login, update it (e.g. <code>Server=.\WINCC;Database=CCS_Blender;User Id=sa;Password=YourPassword;TrustServerCertificate=True;</code>).</li>
+            <li><code>Serilog:LogDirectory</code> &mdash; Default <code>D:\CCS\Logs</code>. Change to <code>C:\CCS\Logs</code> if there is no <code>D:</code> drive!</li>
+            <li><code>Csv:Directory</code> &mdash; Default <code>D:\CCS\Csv</code>. Change to <code>C:\CCS\Csv</code> if needed.</li>
+            <li><code>Pipeline:StoreForwardConnectionString</code> &mdash; Default <code>Data Source=D:\CCS\Data\storeforward.db</code>. Ensure the parent folder exists or point to <code>C:\CCS\Data\storeforward.db</code>.</li>
+          </ul>
+        </li>
+        <li><strong>Quick Console Test:</strong> Double-click <code>Run-Console.bat</code>. Verify there are no SQL connection errors and test the health URL in your browser: <code>http://localhost:8080/health</code>. Close the console window once verified.</li>
+        <li><strong>Install as Windows Service:</strong> Right-click <code>Install-Service.bat</code> &rarr; <strong>Run as administrator</strong>. This creates and starts the automatic Windows service named <code>Maximus.DataService</code>.</li>
+      </ol>
+
+      <div class="callout">
+        <strong>Windows Authentication vs SQL Authentication</strong>
+        When <code>Maximus.DataService</code> runs as a Windows Service, it logs on as <code>LocalSystem</code>. If using <code>Trusted_Connection=True</code>, ensure <code>NT AUTHORITY\SYSTEM</code> has access to <code>CCS_Blender</code> in SQL Server (or configure the service logon user / switch the connection string to SQL <code>sa</code> credentials).
+      </div>
+    </section>
+
+    <!-- STEP 3: CONFIG UI -->
+    <section id="step3-configui" class="manual-sec">
+      <h2>6. Step 3 — Launch Maximus.ConfigUI (Web Admin Portal)</h2>
+      <ol class="step-list">
+        <li>Copy <code>03_Maximus.ConfigUI\</code> to a permanent folder such as <code>C:\CCS\ConfigUI\</code>.</li>
+        <li>Open <code>C:\CCS\ConfigUI\appsettings.json</code> and confirm <code>Ccs:Database:ConnectionString</code> points to the exact same <code>CCS_Blender</code> database as the Worker service.</li>
+        <li>Double-click <code>Run-ConfigUI.bat</code>. It launches <code>Maximus.ConfigUI.exe --urls http://0.0.0.0:5000</code> and automatically opens your browser to <code>http://localhost:5000</code>.</li>
+        <li>Keep the <code>Maximus.ConfigUI</code> console window open while making configuration changes. Changes are saved to SQL Server and picked up by <code>Maximus.DataService</code>.</li>
+      </ol>
+    </section>
+
+    <!-- STEP 4: WINCC REPORTING -->
+    <section id="step4-wincc" class="manual-sec">
+      <h2>7. Step 4 — Deploy &amp; Register WinCC Reporting Control</h2>
+      <ol class="step-list">
+        <li>Copy the entire <code>04_Maximus.Reporting.BlenderWinCC\</code> folder (keeping <code>Maximus.Reporting.BlenderWinCC.dll</code> and all 42 <code>DevExpress.*.dll</code> files together!) to a permanent folder on the WinCC PC, e.g. <code>C:\CCS\Reporting\</code>.</li>
+        <li>Copy <code>Maximus.Reporting.BlenderWinCC.ini</code> to the production location:
+          <div class="code-wrap">
+            <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+            <pre>C:\ProgramData\Velox\Maximus.Reporting\Maximus.Reporting.BlenderWinCC.ini</pre>
+          </div>
+          (Create the folder if needed. Keeping the INI beside the DLL also works, and <code>%PROGRAMDATA%</code> takes priority over the DLL folder.)
+        </li>
+        <li>Update the INI connection strings and site fields for the new PC (see <a href="#rep-ini">Section 14: INI Configuration</a>).</li>
+        <li>Right-click <code>Register-WinCC-Control.bat</code> in <code>C:\CCS\Reporting\</code> &rarr; <strong>Run as administrator</strong>. Confirm you see:
+          <code>[OK] CcsReportControl is now available in WinCC Graphics Designer under Insert -&gt; Object -&gt; .NET Controls.</code>
+        </li>
+        <li>Open <strong>WinCC Explorer &rarr; Graphics Designer</strong>, open your Report PDL screen, click <strong>Smart Objects / Controls &rarr; .NET Control</strong> (or <code>Insert &rarr; Object &rarr; .NET Controls</code>), browse/pick <code>Maximus.Reporting.BlenderWinCC.dll</code>, choose <code>CcsReportControl</code>, resize it to fill the page, and save the PDL.</li>
+      </ol>
+    </section>
+
+    <!-- CHECKLIST -->
+    <section id="install-checklist" class="manual-sec">
+      <h2>8. Post-Installation Go-Live Checklist</h2>
+      <div class="checklist">
+        <label><input type="checkbox" /> <code>CCS_Blender</code> database restored and tables visible in SSMS.</label>
+        <label><input type="checkbox" /> <code>02_Maximus.Worker\appsettings.json</code> updated (ConnectionString + Logs/CSV/Data folder drive letters verified).</label>
+        <label><input type="checkbox" /> <code>Maximus.DataService</code> Windows Service running (<code>http://localhost:8080/health</code> responds OK).</label>
+        <label><input type="checkbox" /> <code>Maximus.ConfigUI</code> opens at <code>http://localhost:5000</code> with green SQL pill in header.</label>
+        <label><input type="checkbox" /> PLC/OPC server IP &amp; active/standby settings tested under <strong>Protocol &amp; Servers</strong>.</label>
+        <label><input type="checkbox" /> <code>Maximus.Reporting.BlenderWinCC.ini</code> updated with local SQL instance, site/company info, logo paths, and WinCC alarm pattern <code>*_ALG%</code>.</label>
+        <label><input type="checkbox" /> <code>Register-WinCC-Control.bat</code> executed as Administrator without errors.</label>
+        <label><input type="checkbox" /> WinCC Runtime opens <code>CcsReportControl</code> and loads Batch, Alarm, and Audit reports.</label>
+      </div>
+    </section>
+
+    <!-- USING CONFIG UI: SERVERS -->
+    <section id="ui-servers" class="manual-sec">
+      <h2>9. Using Maximus.ConfigUI — Protocol &amp; Servers</h2>
+      <p>Navigate to <strong>Protocol &amp; Servers</strong> in the top menu of <code>http://localhost:5000</code>.</p>
+      <ul>
+        <li><strong>Server Id &amp; Name:</strong> Unique key (e.g., <code>BLENDER_S7</code>, <code>WINCC_OPC</code>) used when associating tags.</li>
+        <li><strong>Protocol Type:</strong>
+          <ul>
+            <li><code>S7</code>: Direct Siemens S7 PLC connection using IP Address, Rack (typically <code>0</code>), Slot (<code>1</code> for S7-1200/1500, <code>2</code> for S7-300, <code>3</code> for S7-400), and optional <strong>Redundant Standby CPU</strong> IP/Rack/Slot for H-systems.</li>
+            <li><code>Da</code> / <code>Ua</code>: Classic OPC DA ProgID or OPC UA Endpoint URL (<code>opc.tcp://...</code>).</li>
+            <li><code>Simulation</code>: Built-in simulated values for offline bench testing.</li>
+          </ul>
+        </li>
+        <li><strong>Poll Interval &amp; Enabled:</strong> Toggle active collection without deleting server configuration.</li>
+      </ul>
+    </section>
+
+    <!-- USING CONFIG UI: TAGS & WINCC IMPORTER -->
+    <section id="ui-tags" class="manual-sec">
+      <h2>10. Using Maximus.ConfigUI — Tags &amp; Selective WinCC Importer</h2>
+      <p>Open <strong>Tags</strong> from the navigation bar to view, filter, edit, or manually create tags — or click <strong>Import from WinCC Export</strong> (<code>/Tags/ImportWinCc</code>) to import tags and PLC connections directly from Siemens WinCC Explorer.</p>
+
+      <h3>How to Export &amp; Import from WinCC Explorer</h3>
+      <ol class="step-list">
+        <li>In <strong>WinCC Explorer</strong>, export your Tag Management tags to a WinCC text export (<code>.txt</code>) or Excel export (<code>.xlsx</code>, e.g. <code>BLENDER SCADA TAGExport.txt</code> or <code>26094blender scada tagExport.xlsx</code>).</li>
+        <li>In <code>Maximus.ConfigUI</code>, go to <strong>Tags &rarr; Import WinCC</strong>.</li>
+        <li>Choose the exported <code>.txt</code> or <code>.xlsx</code> file and click <strong>Upload &amp; Preview</strong>.</li>
+        <li><strong>Review Detected Connections:</strong> Each WinCC connection/channel group appears in the Connections section. You can either map it to an existing CCS Server or leave it checked to <strong>create a new Server connection</strong> automatically (IP, Rack, Slot, and Protocol are parsed from the export).</li>
+        <li><strong>Select Specific Tags to Import:</strong>
+          <ul>
+            <li>Use the search/group filter or status badges (<code>New</code> vs <code>Update Existing</code>) to focus on the tags you want.</li>
+            <li>Use <strong>Select All / Deselect All</strong> or individual row checkboxes so only required tags are created.</li>
+            <li>Verify converted PLC addresses (for example, WinCC <code>DB90,DD44</code> is automatically normalized to S7 format <code>DB90.DBD44</code>, along with data type and string length).</li>
+          </ul>
+        </li>
+        <li>Click <strong>Commit Selected Tags &amp; Connections</strong>. All selected servers and tags are inserted/updated atomically in SQL Server.</li>
+      </ol>
+    </section>
+
+    <!-- USING CONFIG UI: DATA MAPPING -->
+    <section id="ui-mapping" class="manual-sec">
+      <h2>11. Using Maximus.ConfigUI — Data Mapping &amp; Batch Snapshots</h2>
+      <p>Go to <strong>Data Mapping</strong> to bind PLC tags to SQL Server columns in target tables such as <code>Batch_Summary</code>, <code>Blender_Stages</code>, <code>DataLog_Blender</code>, <code>DataLog</code>, and <code>TagHistory</code>.</p>
+      <table>
+        <thead>
+          <tr><th>Mapping Concept</th><th>Description</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Batch Snapshot / Start-End Trigger</strong></td>
+            <td>Captures header &amp; recipe values (<code>Batch_ID</code>, <code>Product_Name</code>, <code>ProductCode</code>, <code>PrintIntervalMin</code>, <code>NoOfStages</code>, <code>LotNo</code>, operator names) when the PLC start or end bit toggles.</td>
+          </tr>
+          <tr>
+            <td><strong>Periodic Data Logging</strong></td>
+            <td>Inserts trend rows into <code>DataLog_Blender</code> / <code>DataLog</code> based on configured sample rate / <code>PrintIntervalMin</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Trigger Edge Mode</strong></td>
+            <td>Supports Rising Edge, Falling Edge, OnChange, or Continuous modes, plus an optional <code>EnableTag</code> interlock.</td>
+          </tr>
+          <tr>
+            <td><strong>Provision / Sync Table</strong></td>
+            <td>Creates missing destination columns automatically in SQL Server when new mapped tags are added.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- USING CONFIG UI: LOGGING, ALARMS, POST-ACTIONS -->
+    <section id="ui-logging" class="manual-sec">
+      <h2>12. Alarms, Data Logging, Post-Actions &amp; Write Failures</h2>
+      <ul>
+        <li><strong>Alarms:</strong> Define CCS-level digital/limit alarms on monitored tags (stored in <code>AlarmHistory</code>).</li>
+        <li><strong>Post-Actions:</strong> Configure automatic PLC handshake writes (for example, resetting an acknowledge/trigger bit after a SQL row commits).</li>
+        <li><strong>Data Logging:</strong> Manage tag logging schedules, CSV mirror settings, and archive retention.</li>
+        <li><strong>Write Failures:</strong> Inspect any failed SQL write batches or Store-and-Forward queue entries and troubleshoot database connectivity issues.</li>
+      </ul>
+    </section>
+
+    <!-- USING CONFIG UI: EQUIPMENT, TEMPLATES, LICENSING -->
+    <section id="ui-equipment" class="manual-sec">
+      <h2>13. Equipment &amp; Sites, Report Templates, Reporting &amp; Licensing</h2>
+      <ul>
+        <li><strong>Equipment &amp; Sites:</strong> Maintain machine identifiers, area, equipment name/ID, and site descriptions used by reports.</li>
+        <li><strong>Report Templates &amp; Reporting:</strong> Configure dynamic reporting templates and chart series when dynamic reporting is enabled.</li>
+        <li><strong>Licensing:</strong> Shows machine binding and expiry status. In package defaults <code>Enforce</code> is <code>false</code> (Dev/Unenforced mode); set <code>Enforce: true</code> and deploy a signed license file when required for production lock-down.</li>
+      </ul>
+    </section>
+
+    <!-- WINCC REPORTING RUNTIME -->
+    <section id="rep-runtime" class="manual-sec">
+      <h2>14. Using Maximus.Reporting.BlenderWinCC in WinCC Runtime</h2>
+      <p>Inside your WinCC Runtime report screen, <code>CcsReportControl</code> provides a complete embedded reporting workspace:</p>
+      <ol class="step-list">
+        <li><strong>Select Equipment / Date Range / Batch:</strong> Filter batches by date range or equipment, or pick a specific <code>Batch_ID</code> from the selector.</li>
+        <li><strong>Choose Report Mode:</strong> Switch between <strong>Batch Reports</strong>, <strong>Alarms</strong>, and <strong>Audit Trail</strong>.</li>
+        <li><strong>Preview, Print, or Export:</strong> Generate formatted reports directly on screen, print to physical/PDF printers, or export to PDF/XLSX (default filename pattern: <code>{Machine}_{BatchId}_{Recipe}_{Date}</code> under the configured <code>Reports\</code> folder).</li>
+        <li><strong>21 CFR Part 11 Review &amp; Sign-Off:</strong> When <code>RequireSignOff = true</code>, unapproved reports display a Draft watermark (if <code>DraftWatermarkUntilApproved = true</code>) until reviewed (<code>Checked_By</code>) and approved (<code>Approved_By</code>) by authorized personnel.</li>
+      </ol>
+    </section>
+
+    <!-- REPORT FORMATS & HEADER FIELDS -->
+    <section id="rep-formats" class="manual-sec">
+      <h2>15. Blender Report Formats &amp; Dynamic Header Metadata</h2>
+      <p>The report header automatically pulls <code>ProductCode</code>, <code>PrintIntervalMin</code>, <code>NoOfStages</code>, <code>EquipmentId</code>, <code>EquipmentName</code>, <code>LotNo</code>, and batch timestamps directly from <code>dbo.Batch_Summary</code> first, falling back to INI defaults only if a database column is blank.</p>
+
+      <table>
+        <thead>
+          <tr><th>INI Key</th><th>Supported Values / Behavior</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>[Report] BlenderReportFormat</code></td><td><code>Aurobindo</code> (WO_74 Format), <code>ProductionReport</code> (Octagonal Blender), <code>IbcBlender</code> (IBC Blender), or <code>CcsStandard</code>.</td></tr>
+          <tr><td><code>[Report] ShowBatchSize</code> / <code>ShowLotNo</code></td><td><code>true</code> / <code>false</code> &mdash; toggles Batch Size and Lot No visibility in the batch summary header.</td></tr>
+          <tr><td><code>[ReportHeader] ShowProductCode</code></td><td><code>true</code> / <code>false</code> &mdash; controls display of Product Code across reports.</td></tr>
+          <tr><td><code>[ReportHeader] ShowPrintInterval</code></td><td><code>true</code> / <code>false</code> &mdash; displays Print Interval (minutes).</td></tr>
+          <tr><td><code>[ReportHeader] ShowNoOfStages</code></td><td><code>true</code> / <code>false</code> &mdash; displays Number of Stages across Blender reports.</td></tr>
+          <tr><td><code>[ReportHeader] ShowEquipmentName / ShowEquipmentId / ShowBatchNumber / ShowStartTime / ShowEndTime ...</code></td><td>Toggle each header field independently to match customer validation layouts without recompiling code.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- WINCC ROTATING ALARMS -->
+    <section id="rep-alarms" class="manual-sec">
+      <h2>16. WinCC Rotating Alarm Archive Configuration (<code>*_ALG_*</code>)</h2>
+      <p>
+        Siemens WinCC splits historical alarms across multiple rotating SQL Server databases (for example <code>SCADA_SERVER_HMI#SSWV_ALG_202612041000_202612051000</code>). The WinCC runtime database itself only holds metadata; actual alarm rows live inside <code>dbo.MsArcLong</code> joined with <code>dbo.AlgRtTextsENU</code> and <code>dbo.AlgCSDataENU</code> inside each segment database.
+      </p>
+      <p><code>Maximus.Reporting.BlenderWinCC</code> automatically discovers and merges <strong>all</strong> <code>ONLINE</code> segment databases overlapping your selected batch or date window in chronological order.</p>
+
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>[Alarm]
+Provider = SqlServer
+Enabled = true
+ConnectionString = Server=.;Database=master;Trusted_Connection=True;TrustServerCertificate=True;
+DatabasePattern = SCADA_SERVER_HMI#SSWV_ALG_%
+AlarmTable = MsArcLong
+UtcOffsetMinutes = -330</pre>
+      </div>
+
+      <div class="callout warn">
+        <strong>Three Crucial Checks for WinCC Alarms</strong>
+        1) <code>ConnectionString</code> under <code>[Alarm]</code> <strong>must connect to <code>Database=master</code></strong> (or an instance where <code>sys.databases</code> can be queried across attached <code>*_ALG_*</code> segments).<br />
+        2) Check the exact prefix in SSMS under <em>Databases</em> &mdash; set <code>DatabasePattern</code> to match the real attached database names (e.g. <code>SCADA_SERVER_HMI#SSWV_ALG%</code>).<br />
+        3) <code>UtcOffsetMinutes = -330</code> converts IST (UTC+5:30) local batch timestamps into UTC before querying <code>MsArcLong.DateTime</code>, and converts returned timestamps back to local time. Adjust if your plant is in another timezone.
+      </div>
+    </section>
+
+    <!-- INI CONFIG & SECURITY -->
+    <section id="rep-ini" class="manual-sec">
+      <h2>17. INI Configuration Order &amp; Built-in Designer/Settings Security</h2>
+      <p><code>Maximus.Reporting.BlenderWinCC.dll</code> checks these INI locations in priority order (first file found wins):</p>
+      <ol>
+        <li>Environment variable: <code>CCS_REPORTING_INI</code></li>
+        <li>Production shared folder (recommended): <code>%PROGRAMDATA%\Velox\Maximus.Reporting\Maximus.Reporting.BlenderWinCC.ini</code></li>
+        <li>Same directory as the DLL: <code>Maximus.Reporting.BlenderWinCC.ini</code></li>
+        <li>Current working directory (WinCC Runtime project/picture path)</li>
+      </ol>
+      <p>
+        From inside WinCC Runtime, authorized engineers can open the built-in configuration/designer tools using the password configured in <code>[Security] DesignerPassword</code> (default: <code>Velox@123</code>). Change this password during site commissioning!
+      </p>
+    </section>
+
+    <!-- SQL SCRIPTS REFERENCE -->
+    <section id="sql-scripts" class="manual-sec">
+      <h2>18. Included SQL Scripts Reference (<code>01_Database\Scripts\</code>)</h2>
+      <table>
+        <thead><tr><th>Script Name</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>Blank_Database_Setup.sql</code></td><td>Creates a fresh empty CCS schema without sample batches.</td></tr>
+          <tr><td><code>01_core_schema_sqlserver.sql</code> / <code>02_config_schema.sql</code></td><td>Core service runtime and configuration tables.</td></tr>
+          <tr><td><code>03_ccs_userarchive.sql</code> / <code>Auth_Schema_And_Procedures_CCS720.sql</code></td><td>User archive and WinCC authentication tables/stored procedures.</td></tr>
+          <tr><td><code>07_report_signoff_columns.sql</code></td><td>Adds <code>Checked_By</code>, <code>Approved_By</code>, and timestamps for 21 CFR Part 11 sign-offs.</td></tr>
+          <tr><td><code>08_global_pharma_dynamic_reporting_schema.sql</code> / <code>09_seed_global_pharma_and_ccs_templates.sql</code></td><td>Dynamic report template tables and seeded templates.</td></tr>
+          <tr><td><code>10_blender_report_tables.sql</code></td><td>Creates Blender-specific tables (<code>Batch_Summary</code>, <code>Blender_Stages</code>, <code>DataLog_Blender</code>, etc.).</td></tr>
+          <tr><td><code>11_seed_blender_sample_data.sql</code></td><td>Optional sample Blender batch data for testing reports.</td></tr>
+          <tr><td><code>12_seed_blender_wincc_tags.sql</code></td><td>Pre-configured Blender WinCC connection and tag definitions.</td></tr>
+          <tr><td><code>Setup_WinCC_Redundancy.sql</code></td><td>Redundant WinCC SQL Server / server-pair configuration helper.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- TROUBLESHOOTING -->
+    <section id="troubleshooting" class="manual-sec">
+      <h2>19. Troubleshooting Common Issues</h2>
+      <table>
+        <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>Maximus.DataService</code> stops right after start</td>
+            <td>SQL Server unreachable, invalid credentials, or <code>D:\CCS\...</code> drive missing.</td>
+            <td>Run <code>Run-Console.bat</code> to see the exact startup error. Update <code>appsettings.json</code> paths to <code>C:\CCS\...</code> and test SQL connection.</td>
+          </tr>
+          <tr>
+            <td><code>Maximus.ConfigUI</code> opens but shows SQL connection error</td>
+            <td><code>ConnectionString</code> in <code>03_Maximus.ConfigUI\appsettings.json</code> does not match restored SQL instance.</td>
+            <td>Update <code>Server=...;Database=CCS_Blender;...</code> and restart <code>Run-ConfigUI.bat</code>.</td>
+          </tr>
+          <tr>
+            <td>WinCC Graphics Designer does not list <code>CcsReportControl</code></td>
+            <td>DLL not COM-registered as Administrator or missing DevExpress DLLs beside it.</td>
+            <td>Verify all DevExpress 22.2 DLLs are in the same folder as <code>Maximus.Reporting.BlenderWinCC.dll</code> and re-run <code>Register-WinCC-Control.bat</code> as <strong>Administrator</strong>.</td>
+          </tr>
+          <tr>
+            <td>WinCC Alarm report shows "No alarms found"</td>
+            <td>Wrong <code>DatabasePattern</code>, wrong <code>UtcOffsetMinutes</code>, or <code>ConnectionString</code> points to <code>CCS_Blender</code> instead of <code>master</code>.</td>
+            <td>In <code>[Alarm]</code>, set <code>Database=master</code>, check exact <code>*_ALG_*</code> DB names in SSMS, and verify the local time vs UTC offset. Check the status bar in <code>CcsReportControl</code> for diagnostic messages.</td>
+          </tr>
+          <tr>
+            <td>Need to move or remove the Windows Service</td>
+            <td>Service binary path locked to old folder.</td>
+            <td>Run <code>Uninstall-Service.bat</code> as Administrator, move the folder, then run <code>Install-Service.bat</code> as Administrator from the new folder.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  function copyCode(btn) {
+    const pre = btn.parentElement.querySelector('pre');
+    navigator.clipboard.writeText(pre.innerText).then(() => {
+      const old = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = old, 1400);
+    });
+  }
+
+  function switchTab(btn, panelId) {
+    const sec = btn.closest('section');
+    sec.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    sec.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    sec.querySelector('#' + panelId).classList.add('active');
+  }
+
+  document.getElementById('manualSearch').addEventListener('input', function () {
+    const q = this.value.trim().toLowerCase();
+    document.querySelectorAll('section.manual-sec').forEach(sec => {
+      if (!q) {
+        sec.classList.remove('hidden-by-search');
+        return;
+      }
+      const match = sec.innerText.toLowerCase().includes(q);
+      sec.classList.toggle('hidden-by-search', !match);
+    });
+  });
+
+  // Persist checklist state in localStorage for convenience
+  document.querySelectorAll('.checklist input[type="checkbox"]').forEach((cb, idx) => {
+    const key = 'ccs_manual_chk_' + idx;
+    try {
+      cb.checked = localStorage.getItem(key) === '1';
+      cb.addEventListener('change', () => localStorage.setItem(key, cb.checked ? '1' : '0'));
+    } catch (e) {}
+  });
+</script>
+</body>
+</html>

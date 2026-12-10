@@ -1,0 +1,474 @@
+; ============================================================================
+;  CCS.Reporting.WinCC.ini — Master Configuration File
+;
+;  Deployment Search Order (first found is loaded):
+;    1. Environment Variable:  CCS_REPORTING_INI
+;    2. Production Recommended: %PROGRAMDATA%\Velox\CCS.Reporting\CCS.Reporting.WinCC.ini
+;    3. Beside the DLL:        <dll folder>\CCS.Reporting.WinCC.ini
+;    4. Current Working Dir:   <current dir>\CCS.Reporting.WinCC.ini
+; ============================================================================
+
+[CCS]
+; Database provider (SqlServer)
+Provider              = SqlServer
+; CCS Data Service Database Connection String
+ConnectionString      = Server=192.168.3.24;Database=CCS;User Id=sa;Password=Velox@123;TrustServerCertificate=True;
+; Query execution timeout in seconds
+CommandTimeoutSeconds = 60
+; UTC timezone offset in minutes (-330 for IST UTC+5:30)
+AlarmOffsetMinutes    = -330
+TrendOffsetMinutes    = -330
+; Maximum parameter ID to retrieve in recipe parameter join
+MaxRecipeParameterId  = 100
+; Maximum row and series caps for trend queries
+MaxTrendRows          = 5000
+MaxTrendSeries        = 12
+; Machine model identifier for CCS queries
+Machine               = CCS720
+; Whitelist / display order for trend chart pages (comma-separated tag names)
+TrendTagOrder         = ROLLS_FORCE, ROLLS_GAP, HFS_SPEED, VFS_SPEED
+
+; ============================================================================
+;  [Audit] — Electronic Audit Trail Configuration
+; ============================================================================
+[Audit]
+Provider              = SqlServer
+Enabled               = true
+ConnectionString      = Server=192.168.3.24;Database=CCS720_New_CCS720_Audit_20260527215954;User Id=sa;Password=Velox@123;TrustServerCertificate=True;
+UtcOffsetMinutes      = -330
+
+; ============================================================================
+;  [Alarm] — WinCC Rotating Alarm Archive Configuration
+; ============================================================================
+[Alarm]
+Provider              = SqlServer
+Enabled               = true
+ConnectionString      = Server=27.54.167.56;Database=master;User Id=sa;Password=Velox@123;TrustServerCertificate=True;
+DatabasePattern       = %_ALG_%
+AlarmTable            = MsArcLong
+UtcOffsetMinutes      = -330
+
+; ============================================================================
+;  [Report] — Presentation, Identity & Branding Settings
+; ============================================================================
+[Report]
+; Machine and site identity
+Machine               = CCS720
+SiteName              = Granules India Limited
+SerialNumber          = CCS720-0101
+EquipmentId           = GMB/MF/320
+ModelCaption          = Machine Model
+CompanyName           = Granules India Limited
+SystemName            = CCS Data Service
+EquipmentName         = Roller Compactor
+FooterText            = A Unit of IDEX Corporation
+
+; Logo paths (absolute or relative to DLL folder)
+LogoPath              = Assets\Fitzpatrick.png
+CustomerLogoPath      = Assets\Granules.png
+LeftLogoPath          = Assets\left.png
+RightLogoPath         = Assets\right.png
+ShowLogoInPageHeader  = true
+ShowBatchSize         = true
+ShowLotNo             = true
+LogoHeaderHeight      = 28
+LogoHeaderWidth       = 110
+LogoCoverHeight       = 70
+LogoCoverWidth        = 260
+
+; Layout, Page Breaks & Behavior
+PrintCoverPage        = true
+ShowEmptySections     = true
+NoDataText            = No data available
+ShowTrendCharts       = true
+TrendChartHeight      = 700
+PageBreakBeforeAlarms = true
+PageBreakBeforeAudit  = true
+PageBreakBeforeSetpoints = true
+PageBreakBeforeDataLog = true
+PageBreakBeforeReasonForChange = true
+SetpointColumnsPerRow = 5
+PageSize              = A4
+Skin                  = The Bezier
+
+; Directories & Hand-off
+TemplateDirectory     = Templates
+ExportDirectory       = Reports
+DataSetDirectory      = Datasets
+ExportDataSetOnGenerate = false
+
+; Security & Compliance
+RequireSignOff        = false
+DraftWatermarkUntilApproved = false
+EnableDynamicReporting = true
+
+; Physical / Engineering Units
+SpeedUnits            = RPM
+CurrentUnits          = A
+ForceUnits            = kN/cm
+GapUnits              = mm
+DurationUnits         = HH:MM:SS
+TemperatureUnits      = °C
+PressureUnits         = kN/cm
+FlowUnits             = RPM
+
+; Number & Date/Time Formats
+DateFormat            = dd/MM/yyyy
+TimeFormat            = HH:mm:ss
+DateTimeFormat        = dd/MM/yyyy HH:mm:ss
+NumberFormat          = 0.0
+
+; ============================================================================
+;  [Security] — Report Designer & Administrative Security
+; ============================================================================
+[Security]
+; Password required to unlock the Report Designer ribbon and Configuration Manager
+DesignerPassword      = Velox@123
+AllowReportDesign     = true
+
+; ============================================================================
+;  [Theme] — Corporate Styling, Typography & Page Margins
+; ============================================================================
+[Theme]
+; Palette (HEX #RRGGBB)
+PrimaryColor          = #1e293b
+AccentColor           = #2563eb
+HeaderFillColor       = #f1f5f9
+ZebraRowColor         = #f8fafc
+LineColor             = #e2e8f0
+AlarmColor            = #dc2626
+
+; Typography
+FontFamily            = Segoe UI
+CoverTitleFontSize    = 20.0
+SectionHeadingFontSize = 10.5
+BodyFontSize          = 8.5
+ColumnHeaderFontSize  = 8.0
+
+; Margins in hundredths of an inch (40 = 0.40 in)
+MarginLeft            = 40
+MarginRight           = 40
+MarginTop             = 40
+MarginBottom          = 40
+
+; ============================================================================
+;  [Export] — Dynamic Export File Naming
+; ============================================================================
+[Export]
+; Supported tokens: {Machine}, {BatchId}, {LotNo}, {Recipe}, {Date}, {Time}, {Timestamp}
+FileNamePattern       = {Machine}_{BatchId}_{Recipe}_{Date}
+AutoExportDirectory   = Reports
+OpenFolderAfterExport = true
+
+; ============================================================================
+;  [BatchReport] — Band Inclusion Defaults & Interactive Prompts
+; ============================================================================
+[BatchReport]
+AskPopupPreview             = false
+AskPopupPrint               = false
+AskPopupExport              = false
+DefaultCoverPage            = true
+DefaultBatchSummary         = true
+DefaultRecipeParameters     = true
+DefaultDataLog              = true
+DefaultAlarms               = true
+DefaultReasonForChange      = true
+DefaultAuditTrail           = true
+DefaultTrendCharts          = true
+DefaultElectronicSignatures = true
+
+; ============================================================================
+;  [AuditColumns] — Audit Trail Grid & Report Column Visibility
+; ============================================================================
+[AuditColumns]
+Date                  = true
+Time                  = true
+Event                 = true
+OldValue              = true
+NewValue              = true
+User                  = true
+
+; ============================================================================
+;  [DataLog] — Roller Compactor Process DataLog Columns & Formats
+; ============================================================================
+[DataLog]
+ShowDate              = true
+ShowTime              = true
+ShowHFSAmp            = true
+ShowHFSRpm            = true
+ShowVFSAmp            = true
+ShowVFSRpm            = true
+ShowIFSAmp            = true
+ShowIFSRpm            = true
+ShowSBAmp             = true
+ShowSBRpm             = true
+ShowRollsAmp          = true
+ShowRollsRpm          = true
+ShowMillAmp           = true
+ShowMillRpm           = true
+ShowRollForce         = true
+ShowRollGap           = true
+ShowWaterInlet        = true
+ShowWaterOutlet       = true
+ShowVacuumDeaeration  = true
+WaterInletCaption     = Water Inlet
+WaterOutletCaption    = Water Outlet
+VacuumDeaerationCaption = Vacuum De-aeration
+AmpFormat             = 0.0
+RpmFormat             = 0
+RollForceFormat       = 0.0
+RollGapFormat         = 0.00
+WaterInletFormat      = 0.0
+WaterOutletFormat     = 0.0
+VacuumDeaerationFormat = 0.0
+
+; Dynamic Custom Columns: comma-separated list of ColName:Caption:Format:Width:Visible
+; Visible flag can be true/false (or 1/0). If omitted, defaults to true.
+ShowCustomColumns     = true
+CustomColumns         = 
+; Example: CustomColumns = SENSOR_1:Sensor 1 (°C):0.0:1.10:true, SENSOR_2:Sensor 2 (bar):0.00:1.10:false
+
+; ============================================================================
+;  [Filter] — Batch Browser Filter Defaults
+; ============================================================================
+[Filter]
+DefaultDaysBack       = 30
+MaxBatchRows          = 500
+
+; ============================================================================
+;  [BatchGrid] — Batch Selection Grid Column Visibility, Captions & Widths
+; ============================================================================
+[BatchGrid]
+ShowBatchNumber       = true
+BatchNumberCaption    = Batch ID
+BatchNumberWidth      = 150
+ShowRecipeName        = true
+RecipeNameCaption     = Recipe Name
+RecipeNameWidth       = 140
+ShowProductName       = true
+ProductNameCaption    = Product Name
+ProductNameWidth      = 140
+ShowBatchStart        = true
+BatchStartCaption     = Batch Start
+BatchStartWidth       = 150
+ShowStartUser         = true
+StartUserCaption      = Started By
+StartUserWidth        = 110
+ShowBatchEnd          = true
+BatchEndCaption       = Batch End
+BatchEndWidth         = 150
+ShowEndUser           = true
+EndUserCaption        = Ended By
+EndUserWidth          = 110
+ShowCheckedBy         = true
+CheckedByCaption      = Checked By
+CheckedByWidth        = 110
+ShowCheckedDate       = true
+CheckedDateCaption    = Checked Date
+CheckedDateWidth      = 130
+ShowApprovedBy        = true
+ApprovedByCaption     = Approved By
+ApprovedByWidth       = 110
+ShowApprovedDate      = true
+ApprovedDateCaption   = Approved Date
+ApprovedDateWidth     = 130
+
+; ============================================================================
+;  [AlarmGrid] — Alarm Workspace Grid Columns
+; ============================================================================
+[AlarmGrid]
+ShowDate              = true
+DateCaption           = Date
+DateWidth             = 100
+ShowTime              = true
+TimeCaption           = Time
+TimeWidth             = 90
+ShowType              = true
+TypeCaption           = Type
+TypeWidth             = 90
+ShowStatus            = true
+StatusCaption         = Status
+StatusWidth           = 70
+ShowMessage           = true
+MessageCaption        = Message text
+MessageWidth          = 420
+ShowSource            = true
+SourceCaption         = Source
+SourceWidth           = 140
+ShowPriority          = true
+PriorityCaption       = Priority
+PriorityWidth         = 80
+ShowUser              = true
+UserCaption           = User
+UserWidth             = 120
+
+; ============================================================================
+;  [AlarmReport] — Printed Alarm Report Column Visibility
+; ============================================================================
+[AlarmReport]
+ShowSr                = true
+ShowDate              = true
+ShowTime              = true
+ShowType              = true
+ShowStatus            = true
+ShowMessage           = true
+ShowSource            = true
+ShowPriority          = true
+ShowUser              = true
+
+; ============================================================================
+;  [MachineProfile] — Drive Configuration Overrides
+; ============================================================================
+[MachineProfile]
+Drives                = HFS, VFS, ROLLS, MILL
+ShowRollForce         = true
+ShowRollGap           = true
+ShowRollGapControl    = true
+ShowLoadTrend         = true
+ShowSpeedTrend        = true
+
+; ============================================================================
+;  [SignOff] — Signature Section Labels
+; ============================================================================
+[SignOff]
+CheckedByLabel        = Checked By
+ApprovedByLabel       = Approved By
+
+; ============================================================================
+;  [UI] — Control Workspace Navigation
+; ============================================================================
+[UI]
+DefaultTab            = Batches
+ShowAlarmTab          = true
+
+; ============================================================================
+;  [Sections] — Custom Report Section Header Titles
+; ============================================================================
+[Sections]
+BatchSummaryTitle     = Batch Summary
+RecipeParametersTitle = Recipe Parameters
+DataLogTitle          = Batch DataLog
+AlarmsTitle           = Batch Alarms
+ReasonForChangeTitle  = Reason For Change
+AuditTitle            = Audit Logs
+
+; ============================================================================
+;  [Watermark] — Watermark Overlay Text
+; ============================================================================
+[Watermark]
+Text                  = DRAFT
+
+; ============================================================================
+;  [TagDescriptions] — Friendly Names for Trend Tags
+; ============================================================================
+[TagDescriptions]
+HFS                   = Horizontal Feed Screw
+VFS                   = Vertical Feed Screw
+IFS                   = Inclined Feed Screw
+SB                    = Sheet Breaker
+ROLLS                 = Rolls
+MILL                  = Mills
+ROLLS_FORCE           = Roll Force
+ROLLS_GAP             = Roll Gap
+WATER_INLET           = Water Inlet Temperature
+WATER_OUTLET          = Water Outlet Temperature
+VACUUM_DE_AERATION    = Vacuum De-aeration Flow
+
+; ============================================================================
+;  [Queries] — Optional Custom SQL Overrides
+; ============================================================================
+;[Queries]
+;BatchHeader = SELECT * FROM dbo.Batch_Summary WHERE Batch_ID=@batchId AND LotNo=@lotNo
+;RecipeParameters = SELECT p.ParameterName AS Name, p.Unit AS Units, \
+;    MAX(CASE WHEN e.ValueType='Start_Value.' THEN e.Value END) AS StartValue, \
+;    MAX(CASE WHEN e.ValueType='End_Value.'   THEN e.Value END) AS EndValue \
+;    FROM Parameters p \
+;    LEFT JOIN EquipmentSettings e \
+;      ON e.ParameterID=p.ParameterId AND e.BatchId=@batchId AND e.LotNo=@lotNo \
+;    WHERE p.Machine=@machine AND p.ParameterId<=@MaxRecipeParameterId \
+;    GROUP BY p.ParameterId, p.ParameterName, p.Unit \
+;    ORDER BY p.ParameterId
+
+; ==============================================================================
+; [WinCcArchive] - Siemens WinCC Historical Process Archive Integration
+;
+; Mode:
+;   Sql          - Default. Reads trends from dbo.TagHistory using [Queries] Trends.
+;   WinCcArchive - Reads historical archive tags directly using WinCC stored
+;                  procedure dbo.CC_SP_ReadTags via linked server LnkRtDb_WinCCOLEDB.
+;
+; ConnectionString:
+;   Optional connection string to the WinCC runtime archive database.
+;   Leave empty to use [CCS] ConnectionString.
+;
+; LinkedServerName:
+;   WinCC OLE DB linked server name in SQL Server (default: LnkRtDb_WinCCOLEDB).
+;
+; IntervalSeconds / Timestep:
+;   Interval in seconds for time-step aggregation (default: 60).
+;   Timestep expression passed to @Timestep (e.g. TIMESTEP=60,2).
+;
+; AggregationMode:
+;   1 = default interpolation / average.
+; ==============================================================================
+[WinCcArchive]
+Mode = WinCcArchive
+ConnectionString = Server=27.54.167.56;Database=CC_HMI_SSWV_26_08_25_16_50_43R;User Id=sa;Password=Velox@123;TrustServerCertificate=True;
+LinkedServerName = LnkRtDb_WinCCOLEDB
+IntervalSeconds = 60
+AggregationMode = 1
+Timestep = TIMESTEP=60,2
+; Time range used for testing data fetch from WinCC runtime archive
+TestTimeBegin = 2026-09-01 00:00:00
+TestTimeEnd = 2026-09-01 01:00:00
+; Semicolon-separated list of ValueIDs from dbo.Archive to query in CCS
+TagIDs = 1;2;3;4
+
+
+; ==============================================================================
+; [WinCcArchiveRecipeTags]
+Production = 348
+CIP = 
+SIP = 
+Drain = 
+Default = 348
+
+
+; ==============================================================================
+; [WinCcArchiveTags] - Optional friendly name mapping for ValueIDs
+;
+; Format: ValueID = TagName
+; Example:
+;   348 = Pressure_Bar
+; ==============================================================================
+[WinCcArchiveTags]
+348 = Pressure_Bar
+
+; ============================================================================
+;  [TrendCharts] - Dynamic Multi-Series & Multi-Page Batch Report Trend Charts
+;  Define multi-series trend charts and multi-page layout for the batch report.
+;
+;  Format:
+;    ChartCount = <number of charts / pages>
+;    Chart<N>_Title = <Chart Heading / Page Title>
+;    Chart<N>_Tags = <Comma-separated ValueIDs (e.g. 1, 3) or DataLog columns (e.g. HFS_AMP, VFS_AMP)>
+;    Chart<N>_YAxisTitle = <Y-Axis Label / Engineering Units>
+;    Chart<N>_Height = <Chart height in points, default: 450>
+;    Chart<N>_PageBreak = <true/false - start on a new page, default: true>
+; ============================================================================
+[TrendCharts]
+ChartCount = 2
+
+; --- Page 1: Multi-trend line chart combining ValueIDs 1 and 3 into 1 chart ---
+Chart1_Title = WinCC Process Archive - Flow & Level Trends (Page 1)
+Chart1_Tags = 1, 3
+Chart1_YAxisTitle = Process Values
+Chart1_Height = 450
+Chart1_PageBreak = true
+
+; --- Page 2: Multi-trend line chart combining ValueIDs 2 and 4 into 1 chart ---
+Chart2_Title = WinCC Process Archive - Temperature & Pressure Trends (Page 2)
+Chart2_Tags = 2, 4
+Chart2_YAxisTitle = Process Values
+Chart2_Height = 450
+Chart2_PageBreak = true

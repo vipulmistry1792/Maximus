@@ -1,0 +1,1038 @@
+@model ReportTemplate
+@{
+    ViewData["Title"] = $"Visual Preview — {Model.Name} ({Model.TemplateKey})";
+    var allTemplates = ViewBag.AllTemplates as List<ReportTemplate> ?? new();
+    var equipProfiles = ViewBag.EquipmentProfiles as List<EquipmentProfile> ?? new();
+    var selectedEquip = ViewBag.SelectedEquipment as EquipmentProfile;
+    var equipName = selectedEquip?.Name ?? Model.EquipmentProfile?.Name ?? "Multi-Equipment General Standard";
+    var equipCode = selectedEquip?.EquipmentCode ?? Model.EquipmentProfile?.EquipmentCode ?? "EQUIP-01";
+    var equipCategory = selectedEquip?.Category ?? Model.EquipmentProfile?.Category ?? "Custom";
+    var siteName = Model.SiteConfiguration?.SiteName ?? "Main Pharmaceutical Formulation Plant";
+    var companyName = Model.SiteConfiguration?.CompanyName ?? "Velox Automation & Life Sciences Ltd.";
+    var isApproved = Model.Status == "Approved";
+
+    // Dynamic sections or fallback defaults
+    var sections = Model.Sections.OrderBy(s => s.SortOrder).ToList();
+    if (!sections.Any())
+    {
+        sections = new List<ReportTemplateSection>
+        {
+            new() { SectionKey = "Cover", Title = "ELECTRONIC BATCH REPORT", SectionType = "CoverPage", SortOrder = 1, Visible = true },
+            new() { SectionKey = "Params", Title = "CRITICAL PROCESS PARAMETERS (CPP)", SectionType = "RecipeParameters", SortOrder = 2, Visible = true, PageBreakBefore = true },
+            new() { SectionKey = "DataLog", Title = "PROCESS TELEMETRY LOG", SectionType = "ProcessDataLog", SortOrder = 3, Visible = true },
+            new() { SectionKey = "Alarms", Title = "21 CFR PART 11 BATCH ALARMS", SectionType = "Alarms", SortOrder = 4, Visible = true, PageBreakBefore = true },
+            new() { SectionKey = "Audit", Title = "AUDIT TRAIL & REASON FOR CHANGE", SectionType = "AuditTrail", SortOrder = 5, Visible = true },
+            new() { SectionKey = "Charts", Title = "DYNAMIC PROCESS TRENDS", SectionType = "TrendCharts", SortOrder = 6, Visible = true, PageBreakBefore = true },
+            new() { SectionKey = "Signatures", Title = "REGULATORY ELECTRONIC SIGN-OFF", SectionType = "Signatures", SortOrder = 7, Visible = true }
+        };
+    }
+}
+
+<style>
+    /* ── Graphical Report Studio Styles ── */
+    .studio-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+        background: var(--bg-card, #1e293b);
+        padding: 1rem 1.5rem;
+        border-radius: 12px;
+        border: 1px solid var(--border-color, #334155);
+        margin-bottom: 1.5rem;
+    }
+    .studio-toolbar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+    .studio-toolbar label {
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #94a3b8;
+        margin-right: 0.25rem;
+    }
+    .studio-toolbar select, .studio-toolbar button {
+        padding: 0.45rem 0.85rem;
+        font-size: 0.875rem;
+        border-radius: 6px;
+        background: #0f172a;
+        color: #f8fafc;
+        border: 1px solid #475569;
+        cursor: pointer;
+    }
+    .studio-toolbar select:focus, .studio-toolbar button:focus {
+        outline: 2px solid #38bdf8;
+    }
+
+    /* ── Paper Document Canvas ── */
+    .document-viewport {
+        background: #090d16;
+        padding: 2.5rem 1rem;
+        border-radius: 12px;
+        overflow-x: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2.5rem;
+        box-shadow: inset 0 4px 16px rgba(0,0,0,0.6);
+    }
+
+    .report-sheet {
+        background: #ffffff;
+        color: #1e293b;
+        width: 820px;
+        min-height: 1160px;
+        padding: 48px 56px;
+        box-shadow: 0 16px 36px rgba(0,0,0,0.5), 0 2px 6px rgba(0,0,0,0.2);
+        border-radius: 2px;
+        position: relative;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        font-size: 11px;
+        line-height: 1.45;
+        box-sizing: border-box;
+        transition: transform 0.2s ease, width 0.2s ease;
+    }
+
+    .report-sheet.landscape {
+        width: 1160px;
+        min-height: 820px;
+    }
+
+    /* Zoom scale utility */
+    .zoom-100 { transform: scale(1); transform-origin: top center; }
+    .zoom-85 { transform: scale(0.85); transform-origin: top center; margin-bottom: -150px; }
+    .zoom-70 { transform: scale(0.70); transform-origin: top center; margin-bottom: -320px; }
+
+    /* Watermark */
+    .watermark-overlay {
+        position: absolute;
+        top: 40%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-35deg);
+        font-size: 110px;
+        font-weight: 900;
+        letter-spacing: 0.15em;
+        color: rgba(239, 68, 68, 0.08);
+        pointer-events: none;
+        user-select: none;
+        z-index: 10;
+        text-transform: uppercase;
+        border: 8px solid rgba(239, 68, 68, 0.08);
+        padding: 10px 40px;
+        border-radius: 16px;
+    }
+
+    /* ── Standard Pharma Report Typography & Tables ── */
+    .rep-header {
+        border-bottom: 2px solid #0f172a;
+        padding-bottom: 12px;
+        margin-bottom: 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+    }
+    .rep-company-title {
+        font-size: 16px;
+        font-weight: 800;
+        color: #0f172a;
+        letter-spacing: 0.02em;
+    }
+    .rep-site-sub {
+        font-size: 10px;
+        color: #64748b;
+        font-weight: 500;
+        margin-top: 2px;
+    }
+    .rep-meta-box {
+        text-align: right;
+        font-size: 10px;
+        color: #334155;
+    }
+    .rep-meta-box strong {
+        color: #0f172a;
+    }
+    .rep-status-badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-weight: 700;
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-top: 4px;
+    }
+    .status-approved { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .status-draft { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+    .rep-section-title {
+        background: #0f172a;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        padding: 5px 10px;
+        text-transform: uppercase;
+        margin-top: 22px;
+        margin-bottom: 10px;
+        border-radius: 2px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .rep-section-tag {
+        font-size: 9px;
+        background: rgba(255,255,255,0.2);
+        padding: 2px 6px;
+        border-radius: 2px;
+        font-weight: 400;
+    }
+
+    .rep-grid-card {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        padding: 10px 14px;
+        border-radius: 4px;
+        margin-bottom: 16px;
+    }
+    .rep-grid-card .item label {
+        display: block;
+        font-size: 9px;
+        text-transform: uppercase;
+        color: #64748b;
+        font-weight: 600;
+    }
+    .rep-grid-card .item span {
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .rep-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 10px;
+        margin-bottom: 16px;
+    }
+    .rep-table th {
+        background: #f1f5f9;
+        color: #1e293b;
+        font-weight: 700;
+        text-transform: uppercase;
+        font-size: 9px;
+        padding: 6px 8px;
+        border: 1px solid #cbd5e1;
+        text-align: left;
+    }
+    .rep-table td {
+        padding: 5px 8px;
+        border: 1px solid #e2e8f0;
+        color: #334155;
+    }
+    .rep-table tr:nth-child(even) td {
+        background: #fbfcfe;
+    }
+    .rep-table .num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+    .rep-table .center { text-align: center; }
+    .rep-table .pass {
+        color: #15803d;
+        font-weight: 700;
+    }
+    .rep-table .oos-alert {
+        background: #fef2f2 !important;
+        color: #b91c1c;
+        font-weight: 700;
+    }
+    .rep-table tfoot td {
+        background: #f1f5f9;
+        font-weight: 700;
+        border-top: 2px solid #94a3b8;
+    }
+
+    /* ── SVG Charts Simulation ── */
+    .rep-chart-card {
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        padding: 10px;
+        background: #ffffff;
+        margin-bottom: 16px;
+    }
+    .rep-chart-title {
+        font-size: 11px;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 6px;
+        text-transform: uppercase;
+        display: flex;
+        justify-content: space-between;
+    }
+    .rep-chart-legend {
+        display: flex;
+        gap: 14px;
+        font-size: 9px;
+        font-weight: 600;
+        margin-bottom: 6px;
+    }
+    .rep-chart-legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+    .rep-chart-legend .box {
+        width: 12px;
+        height: 3px;
+        border-radius: 1px;
+    }
+
+    /* ── Sign-Off Signatures ── */
+    .rep-sig-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-top: 16px;
+    }
+    .rep-sig-box {
+        border: 1px solid #cbd5e1;
+        background: #f8fafc;
+        border-radius: 4px;
+        padding: 10px;
+        position: relative;
+    }
+    .rep-sig-role {
+        font-size: 10px;
+        font-weight: 800;
+        color: #0f172a;
+        text-transform: uppercase;
+        border-bottom: 1px solid #e2e8f0;
+        padding-bottom: 4px;
+        margin-bottom: 8px;
+    }
+    .rep-sig-line {
+        font-size: 10px;
+        color: #475569;
+        margin-bottom: 4px;
+    }
+    .rep-sig-badge {
+        display: inline-block;
+        font-size: 8px;
+        font-weight: 700;
+        padding: 2px 6px;
+        border-radius: 3px;
+        background: #dcfce7;
+        color: #15803d;
+        border: 1px solid #bbf7d0;
+        text-transform: uppercase;
+        margin-top: 6px;
+    }
+    .rep-footer {
+        position: absolute;
+        bottom: 24px;
+        left: 56px;
+        right: 56px;
+        border-top: 1px solid #cbd5e1;
+        padding-top: 6px;
+        display: flex;
+        justify-content: space-between;
+        font-size: 8.5px;
+        color: #94a3b8;
+    }
+
+    /* Print media styling */
+    @@media print {
+        body * { visibility: hidden; }
+        .document-viewport, .document-viewport * { visibility: visible; }
+        .document-viewport {
+            position: absolute;
+            left: 0;
+            top: 0;
+            background: none !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+        }
+        .studio-header { display: none !important; }
+        .report-sheet {
+            box-shadow: none !important;
+            page-break-after: always;
+            margin: 0 !important;
+            width: 100% !important;
+        }
+    }
+</style>
+
+<div class="studio-header">
+    <div>
+        <div style="display:flex; align-items:center; gap:0.5rem;">
+            <a asp-action="Index" class="btn btn-secondary btn-sm">← Back to Templates</a>
+            <h2 style="margin:0; font-size:1.25rem;">Visual Graphic Studio: @Model.TemplateKey</h2>
+            <span class="badge @(isApproved ? "on" : "dev")">Rev @Model.Revision &bull; @Model.Status</span>
+        </div>
+        <p style="margin:0.25rem 0 0 0; font-size:0.85rem; color:#94a3b8;">
+            WYSIWYG 100% dynamic document renderer. Live simulation of what WinCC and Desktop reporters generate.
+        </p>
+    </div>
+
+    <div class="studio-toolbar">
+        <div>
+            <label>Template:</label>
+            <select id="selTemplate" onchange="switchTemplate(this.value)">
+                @foreach (var t in allTemplates)
+                {
+                    <option value="@t.Id" selected="@(t.Id == Model.Id)">@t.TemplateKey - @t.Name</option>
+                }
+            </select>
+        </div>
+
+        <div>
+            <label>Equipment Archetype:</label>
+            <select id="selEquipment" onchange="switchEquipment(this.value)">
+                @foreach (var eq in equipProfiles)
+                {
+                    <option value="@eq.Id" selected="@(eq.Id == selectedEquip?.Id)">@eq.Name (@eq.Category)</option>
+                }
+            </select>
+        </div>
+
+        <div>
+            <label>View Page:</label>
+            <select id="selPageFilter" onchange="filterPage(this.value)">
+                <option value="all">Continuous (All Pages)</option>
+                <option value="p1">Page 1: Cover &amp; Parameters</option>
+                <option value="p2">Page 2: Process DataLog Table</option>
+                <option value="p3">Page 3: Dynamic Trend Charts</option>
+                <option value="p4">Page 4: Alarms &amp; Sign-off</option>
+            </select>
+        </div>
+
+        <div>
+            <label>Zoom:</label>
+            <select id="selZoom" onchange="setZoom(this.value)">
+                <option value="zoom-100">100%</option>
+                <option value="zoom-85" selected>85%</option>
+                <option value="zoom-70">70%</option>
+            </select>
+        </div>
+
+        <button type="button" class="btn btn-secondary" onclick="toggleWatermark()">Watermark: <span id="wmStatus">@(isApproved ? "None" : "DRAFT")</span></button>
+        <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ Print / Save PDF</button>
+    </div>
+</div>
+
+<div class="document-viewport">
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!--  PAGE 1: COVER PAGE & BATCH HEADER IDENTITY                        -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div class="report-sheet zoom-85" id="sheet-p1">
+        @if (!isApproved)
+        {
+            <div class="watermark-overlay" id="wm-p1">DRAFT</div>
+        }
+
+        <!-- Top Header -->
+        <div class="rep-header">
+            <div>
+                <div class="rep-company-title">@companyName.ToUpperInvariant()</div>
+                <div class="rep-site-sub">@siteName &bull; Facility Code: FORMULATION-01 &bull; 21 CFR Part 11 / EU Annex 11 Compliant</div>
+            </div>
+            <div class="rep-meta-box">
+                <div>Doc Ref: <strong>EBR-@Model.TemplateKey-REV@Model.Revision</strong></div>
+                <div>Status: <span class="rep-status-badge @(isApproved ? "status-approved" : "status-draft")">@Model.Status</span></div>
+                <div style="font-size:8.5px; color:#64748b; margin-top:3px;">Printed: @DateTime.Now.ToString("dd-MMM-yyyy HH:mm:ss")</div>
+            </div>
+        </div>
+
+        <!-- Document Main Title -->
+        <div style="text-align: center; margin: 18px 0 22px 0;">
+            <h1 style="font-size: 20px; font-weight: 900; color: #0f172a; margin: 0; text-transform: uppercase; letter-spacing: 0.04em;">
+                @Model.Name
+            </h1>
+            <div style="font-size: 11px; color: #475569; font-weight: 600; margin-top: 4px;">
+                Equipment Archetype: <strong style="color: #0f172a;">@equipName (@equipCode)</strong> &bull; Category: <strong style="color:#0f172a;">@equipCategory</strong>
+            </div>
+        </div>
+
+        <!-- Batch Identity Card -->
+        <div class="rep-grid-card">
+            <div class="item">
+                <label>Batch Number / ID</label>
+                <span>B-20261009-01</span>
+            </div>
+            <div class="item">
+                <label>Product Name</label>
+                <span>Paracetamol 500mg DC</span>
+            </div>
+            <div class="item">
+                <label>Lot / Charge No</label>
+                <span>LOT-94821 / CHG-01</span>
+            </div>
+            <div class="item">
+                <label>Recipe Type</label>
+                <span>@Model.RecipeType</span>
+            </div>
+            <div class="item">
+                <label>Start Timestamp</label>
+                <span>@DateTime.Now.AddHours(-3).ToString("dd-MMM-yyyy HH:mm:ss")</span>
+            </div>
+            <div class="item">
+                <label>End Timestamp</label>
+                <span>@DateTime.Now.ToString("dd-MMM-yyyy HH:mm:ss")</span>
+            </div>
+            <div class="item">
+                <label>Execution Duration</label>
+                <span>03h 00m 00s</span>
+            </div>
+            <div class="item">
+                <label>Lead Operator</label>
+                <span>operator_01</span>
+            </div>
+        </div>
+
+        <!-- Section: Critical Process Parameters (Recipe Setpoints) -->
+        <div class="rep-section-title">
+            <span>Critical Recipe Setpoints &amp; Parameter Band</span>
+            <span class="rep-section-tag">Section 1</span>
+        </div>
+
+        <table class="rep-table">
+            <thead>
+                <tr>
+                    <th style="width: 30%;">Parameter Name</th>
+                    <th style="width: 15%;" class="num">Target Setpoint</th>
+                    <th style="width: 15%;" class="num">Tolerance Band</th>
+                    <th style="width: 15%;" class="num">Actual Average</th>
+                    <th style="width: 10%;" class="center">Units</th>
+                    <th style="width: 15%;" class="center">Evaluation</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (equipCategory.Contains("Compactor", StringComparison.OrdinalIgnoreCase))
+                {
+                    <tr>
+                        <td>Roll Force Setpoint</td>
+                        <td class="num">15.00</td>
+                        <td class="num">&plusmn; 2.00</td>
+                        <td class="num">15.18</td>
+                        <td class="center">kN/cm</td>
+                        <td class="center pass">&#10004; PASSED</td>
+                    </tr>
+                    <tr>
+                        <td>Roll Gap Setpoint</td>
+                        <td class="num">2.50</td>
+                        <td class="num">&plusmn; 0.30</td>
+                        <td class="num">2.48</td>
+                        <td class="center">mm</td>
+                        <td class="center pass">&#10004; PASSED</td>
+                    </tr>
+                    <tr>
+                        <td>Roll Speed</td>
+                        <td class="num">12.00</td>
+                        <td class="num">&plusmn; 1.00</td>
+                        <td class="num">12.05</td>
+                        <td class="center">RPM</td>
+                        <td class="center pass">&#10004; PASSED</td>
+                    </tr>
+                    <tr>
+                        <td>Horizontal Feed Screw Speed</td>
+                        <td class="num">45.00</td>
+                        <td class="num">&plusmn; 5.00</td>
+                        <td class="num">44.80</td>
+                        <td class="center">RPM</td>
+                        <td class="center pass">&#10004; PASSED</td>
+                    </tr>
+                }
+                else if (equipCategory.Contains("Tablet", StringComparison.OrdinalIgnoreCase))
+                {
+                    <tr>
+                        <td>Main Compression Force</td>
+                        <td class="num">22.00</td>
+                        <td class="num">&plusmn; 2.50</td>
+                        <td class="num">21.84</td>
+                        <td class="center">kN</td>
+                        <td class="center pass">&#10004; PASSED</td>
+                    </tr>
+                    <tr>
+                        <td>Pre-Compression Force</td>
+                        <td class="num">4.50</td>
+                        <td class="num">&plusmn; 0.80</td>
+                        <td class="num">4.46</td>
+                        <td class="center">kN</td>
+                        <td class="center pass">&#10004; PASSED</td>
+                    </tr>
+                    <tr>
+                        <td>Turret Speed</td>
+                        <td class="num">50.00</td>
+                        <td class="num">&plusmn; 2.00</td>
+                        <td class="num">50.12</td>
+                        <td class="center">RPM</td>
+                        <td class="center pass">&#10004; PASSED</td>
+                    </tr>
+                    <tr>
+                        <td>Feeder Speed</td>
+                        <td class="num">35.00</td>
+                        <td class="num">&plusmn; 3.00</td>
+                        <td class="num">34.90</td>
+                        <td class="center">RPM</td>
+                        <td class="center pass">&#10004; PASSED</td>
+                    </tr>
+                }
+                else
+                {
+                    <tr>
+                        <td>Process Primary Target</td>
+                        <td class="num">100.00</td>
+                        <td class="num">&plusmn; 5.00</td>
+                        <td class="num">99.85</td>
+                        <td class="center">%</td>
+                        <td class="center pass">&#10004; PASSED</td>
+                    </tr>
+                    <tr>
+                        <td>Operating Temperature</td>
+                        <td class="num">65.00</td>
+                        <td class="num">&plusmn; 3.00</td>
+                        <td class="num">65.12</td>
+                        <td class="center">&deg;C</td>
+                        <td class="center pass">&#10004; PASSED</td>
+                    </tr>
+                    <tr>
+                        <td>Agitator / Motor Velocity</td>
+                        <td class="num">120.00</td>
+                        <td class="num">&plusmn; 10.00</td>
+                        <td class="num">119.40</td>
+                        <td class="center">RPM</td>
+                        <td class="center pass">&#10004; PASSED</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <!-- Regulatory Notice -->
+        <div style="background:#f1f5f9; border-left: 3px solid #3b82f6; padding: 8px 12px; font-size: 9.5px; color:#334155; margin-top: 24px; border-radius: 0 4px 4px 0;">
+            <strong>21 CFR Part 11 Electronic Record Notice:</strong>
+            This record was automatically acquired and calculated by the Data Service Engine directly from PLC registers. Any modifications or manual overrides require re-verification and audit trail logging.
+        </div>
+
+        <div class="rep-footer">
+            <span>Template Key: @Model.TemplateKey (Revision @Model.Revision)</span>
+            <span>Electronic Batch Record System &bull; GAMP 5 Category 4</span>
+            <span>Page 1 of 4</span>
+        </div>
+    </div>
+
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!--  PAGE 2: DYNAMIC PROCESS DATALOG TABLE                             -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div class="report-sheet zoom-85" id="sheet-p2">
+        @if (!isApproved)
+        {
+            <div class="watermark-overlay" id="wm-p2">DRAFT</div>
+        }
+
+        <!-- Repeating Header on Page 2 -->
+        <div class="rep-header">
+            <div>
+                <div class="rep-company-title">@companyName.ToUpperInvariant()</div>
+                <div class="rep-site-sub">Batch: B-20261009-01 &bull; Product: Paracetamol 500mg DC &bull; Machine: @equipCode</div>
+            </div>
+            <div class="rep-meta-box">
+                <div>EBR-@Model.TemplateKey-REV@Model.Revision</div>
+                <div>Status: <span class="rep-status-badge @(isApproved ? "status-approved" : "status-draft")">@Model.Status</span></div>
+            </div>
+        </div>
+
+        <div class="rep-section-title">
+            <span>Process Telemetry DataLog (Interval Snapshots)</span>
+            <span class="rep-section-tag">Section 2</span>
+        </div>
+
+        <p style="font-size: 9.5px; color:#64748b; margin-bottom: 8px;">
+            Dynamic columns rendered from <code>dbo.ReportTemplateField</code> &amp; telemetry source table <code>@(selectedEquip?.ProcessLogTableName ?? "DataLog")</code>.
+        </p>
+
+        <!-- Dynamic Process Data Table -->
+        <table class="rep-table">
+            <thead>
+                <tr>
+                    <th style="width: 16%;">Timestamp</th>
+                    @if (equipCategory.Contains("Compactor", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <th class="num">Roll Force (kN/cm)</th>
+                        <th class="num">Roll Gap (mm)</th>
+                        <th class="num">Roll RPM</th>
+                        <th class="num">HFS RPM</th>
+                        <th class="num">VFS RPM</th>
+                        <th class="num">Amp Draw (A)</th>
+                    }
+                    else if (equipCategory.Contains("Tablet", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <th class="num">Main Force (kN)</th>
+                        <th class="num">Pre-Force (kN)</th>
+                        <th class="num">Turret (RPM)</th>
+                        <th class="num">Feeder (RPM)</th>
+                        <th class="num">Ejection (N)</th>
+                        <th class="num">Output (tabs/hr)</th>
+                    }
+                    else
+                    {
+                        <th class="num">Process Primary</th>
+                        <th class="num">Inlet Temp (&deg;C)</th>
+                        <th class="num">Exhaust Temp (&deg;C)</th>
+                        <th class="num">AirFlow (CFM)</th>
+                        <th class="num">Agitator (RPM)</th>
+                        <th class="num">Motor Load (%)</th>
+                    }
+                    <th class="center" style="width: 10%;">Quality</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    var baseTime = DateTime.Now.AddHours(-3);
+                    var rnd = new Random(42);
+                }
+                @for (int r = 0; r < 12; r++)
+                {
+                    var timeStr = baseTime.AddMinutes(r * 15).ToString("HH:mm:ss");
+                    var isWarningRow = (r == 7);
+                    <tr class="@(isWarningRow ? "oos-alert" : "")">
+                        <td>@timeStr</td>
+                        @if (equipCategory.Contains("Compactor", StringComparison.OrdinalIgnoreCase))
+                        {
+                            <td class="num">@((14.8 + rnd.NextDouble() * 0.8).ToString("0.00"))</td>
+                            <td class="num">@((2.45 + rnd.NextDouble() * 0.1).ToString("0.00"))</td>
+                            <td class="num">@((11.9 + rnd.NextDouble() * 0.3).ToString("0.0"))</td>
+                            <td class="num">@((44.5 + rnd.NextDouble() * 0.8).ToString("0.0"))</td>
+                            <td class="num">@((18.2 + rnd.NextDouble() * 0.5).ToString("0.0"))</td>
+                            <td class="num">@((7.2 + rnd.NextDouble() * 0.6).ToString("0.0"))</td>
+                        }
+                        else if (equipCategory.Contains("Tablet", StringComparison.OrdinalIgnoreCase))
+                        {
+                            <td class="num">@((21.5 + rnd.NextDouble() * 0.8).ToString("0.00"))</td>
+                            <td class="num">@((4.3 + rnd.NextDouble() * 0.3).ToString("0.00"))</td>
+                            <td class="num">@((50.0 + rnd.NextDouble() * 0.4).ToString("0.0"))</td>
+                            <td class="num">@((34.8 + rnd.NextDouble() * 0.5).ToString("0.0"))</td>
+                            <td class="num">@((180 + rnd.Next(0, 20)))</td>
+                            <td class="num">@(145000 + rnd.Next(-1000, 1000))</td>
+                        }
+                        else
+                        {
+                            <td class="num">@((99.5 + rnd.NextDouble() * 0.8).ToString("0.00"))</td>
+                            <td class="num">@((65.0 + rnd.NextDouble() * 0.7).ToString("0.0"))</td>
+                            <td class="num">@((42.1 + rnd.NextDouble() * 0.5).ToString("0.0"))</td>
+                            <td class="num">@((850 + rnd.Next(0, 30)))</td>
+                            <td class="num">@((119.5 + rnd.NextDouble() * 0.8).ToString("0.0"))</td>
+                            <td class="num">@((68.2 + rnd.NextDouble() * 1.5).ToString("0.0"))</td>
+                        }
+                        <td class="center pass">GOOD</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td>Summary (Avg)</td>
+                    <td class="num">@(equipCategory.Contains("Tablet", StringComparison.OrdinalIgnoreCase) ? "21.84" : equipCategory.Contains("Compactor", StringComparison.OrdinalIgnoreCase) ? "15.18" : "99.85")</td>
+                    <td class="num">@(equipCategory.Contains("Tablet", StringComparison.OrdinalIgnoreCase) ? "4.46" : equipCategory.Contains("Compactor", StringComparison.OrdinalIgnoreCase) ? "2.48" : "65.12")</td>
+                    <td class="num">@(equipCategory.Contains("Tablet", StringComparison.OrdinalIgnoreCase) ? "50.12" : equipCategory.Contains("Compactor", StringComparison.OrdinalIgnoreCase) ? "12.05" : "42.30")</td>
+                    <td class="num">@(equipCategory.Contains("Tablet", StringComparison.OrdinalIgnoreCase) ? "34.90" : equipCategory.Contains("Compactor", StringComparison.OrdinalIgnoreCase) ? "44.80" : "862")</td>
+                    <td class="num">@(equipCategory.Contains("Tablet", StringComparison.OrdinalIgnoreCase) ? "192" : equipCategory.Contains("Compactor", StringComparison.OrdinalIgnoreCase) ? "18.4" : "119.4")</td>
+                    <td class="num">@(equipCategory.Contains("Tablet", StringComparison.OrdinalIgnoreCase) ? "145,200" : equipCategory.Contains("Compactor", StringComparison.OrdinalIgnoreCase) ? "7.4" : "68.9")</td>
+                    <td class="center pass">PASSED</td>
+                </tr>
+            </tfoot>
+        </table>
+
+        <div class="rep-footer">
+            <span>Template Key: @Model.TemplateKey (Revision @Model.Revision)</span>
+            <span>Electronic Batch Record System &bull; GAMP 5 Category 4</span>
+            <span>Page 2 of 4</span>
+        </div>
+    </div>
+
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!--  PAGE 3: DYNAMIC TREND CHARTS (GRAPHICAL WAVEFORMS)                -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div class="report-sheet zoom-85" id="sheet-p3">
+        @if (!isApproved)
+        {
+            <div class="watermark-overlay" id="wm-p3">DRAFT</div>
+        }
+
+        <!-- Repeating Header on Page 3 -->
+        <div class="rep-header">
+            <div>
+                <div class="rep-company-title">@companyName.ToUpperInvariant()</div>
+                <div class="rep-site-sub">Batch: B-20261009-01 &bull; Product: Paracetamol 500mg DC &bull; Machine: @equipCode</div>
+            </div>
+            <div class="rep-meta-box">
+                <div>EBR-@Model.TemplateKey-REV@Model.Revision</div>
+                <div>Status: <span class="rep-status-badge @(isApproved ? "status-approved" : "status-draft")">@Model.Status</span></div>
+            </div>
+        </div>
+
+        <div class="rep-section-title">
+            <span>Dynamic Visual Multi-Channel Trend Graphs</span>
+            <span class="rep-section-tag">Section 3</span>
+        </div>
+
+        <!-- Dynamic Chart 1 -->
+        <div class="rep-chart-card">
+            <div class="rep-chart-title">
+                <span>Chart 1: @(equipCategory.Contains("Tablet", StringComparison.OrdinalIgnoreCase) ? "Main Compression Force & Pre-Force Trends" : equipCategory.Contains("Compactor", StringComparison.OrdinalIgnoreCase) ? "Roll Force & Roll Gap Dynamics" : "Process Primary & Temperature Profiles")</span>
+                <span style="font-size:9px; color:#64748b;">Source: @(Model.Charts.FirstOrDefault()?.DataSource ?? "DataLog Telemetry")</span>
+            </div>
+            <div class="rep-chart-legend">
+                <span><span class="box" style="background:#1d4ed8;"></span> Primary Process Line (@(equipCategory.Contains("Tablet", StringComparison.OrdinalIgnoreCase) ? "Main Force (kN)" : "Force (kN/cm)"))</span>
+                <span><span class="box" style="background:#059669;"></span> Secondary Process Line (@(equipCategory.Contains("Tablet", StringComparison.OrdinalIgnoreCase) ? "Pre-Force (kN)" : "Gap (mm)"))</span>
+                <span><span class="box" style="background:#dc2626; border-top:1px dashed #dc2626;"></span> High Alarm Threshold</span>
+            </div>
+            <!-- Interactive SVG Waveform -->
+            <svg viewBox="0 0 700 160" style="width: 100%; height: 160px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 4px;">
+                <!-- Grid Lines -->
+                <line x1="50" y1="20" x2="680" y2="20" stroke="#f1f5f9" stroke-width="1" />
+                <line x1="50" y1="60" x2="680" y2="60" stroke="#f1f5f9" stroke-width="1" />
+                <line x1="50" y1="100" x2="680" y2="100" stroke="#f1f5f9" stroke-width="1" />
+                <line x1="50" y1="140" x2="680" y2="140" stroke="#e2e8f0" stroke-width="1" />
+
+                <!-- Left Y-Axis labels -->
+                <text x="40" y="24" font-size="8" fill="#94a3b8" text-anchor="end">25.0</text>
+                <text x="40" y="64" font-size="8" fill="#94a3b8" text-anchor="end">20.0</text>
+                <text x="40" y="104" font-size="8" fill="#94a3b8" text-anchor="end">15.0</text>
+                <text x="40" y="144" font-size="8" fill="#94a3b8" text-anchor="end">10.0</text>
+
+                <!-- High limit line -->
+                <line x1="50" y1="35" x2="680" y2="35" stroke="#ef4444" stroke-width="1" stroke-dasharray="4,4" />
+                <text x="670" y="32" font-size="7.5" fill="#ef4444" text-anchor="end">Limit 24.0</text>
+
+                <!-- Primary Curve (Blue) -->
+                <path d="M 50 85 Q 120 70, 180 75 T 310 80 T 430 72 T 550 78 T 680 74" fill="none" stroke="#2563eb" stroke-width="2.5" />
+                <!-- Secondary Curve (Green) -->
+                <path d="M 50 115 Q 110 120, 200 112 T 330 118 T 460 110 T 580 114 T 680 112" fill="none" stroke="#059669" stroke-width="2" />
+
+                <!-- X-Axis time markers -->
+                <text x="50" y="154" font-size="8" fill="#94a3b8">00:00</text>
+                <text x="200" y="154" font-size="8" fill="#94a3b8">00:45</text>
+                <text x="350" y="154" font-size="8" fill="#94a3b8">01:30</text>
+                <text x="500" y="154" font-size="8" fill="#94a3b8">02:15</text>
+                <text x="660" y="154" font-size="8" fill="#94a3b8">03:00</text>
+            </svg>
+        </div>
+
+        <!-- Dynamic Chart 2 -->
+        <div class="rep-chart-card">
+            <div class="rep-chart-title">
+                <span>Chart 2: Velocity &amp; Feeder Speed Synchronization</span>
+                <span style="font-size:9px; color:#64748b;">Dual-Axis Auto Scaled</span>
+            </div>
+            <div class="rep-chart-legend">
+                <span><span class="box" style="background:#7c3aed;"></span> Main Drive Speed (RPM)</span>
+                <span><span class="box" style="background:#ea580c;"></span> Feed Screw / Feeder (RPM)</span>
+            </div>
+            <svg viewBox="0 0 700 160" style="width: 100%; height: 160px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 4px;">
+                <line x1="50" y1="20" x2="680" y2="20" stroke="#f1f5f9" stroke-width="1" />
+                <line x1="50" y1="60" x2="680" y2="60" stroke="#f1f5f9" stroke-width="1" />
+                <line x1="50" y1="100" x2="680" y2="100" stroke="#f1f5f9" stroke-width="1" />
+                <line x1="50" y1="140" x2="680" y2="140" stroke="#e2e8f0" stroke-width="1" />
+
+                <!-- Curve 1 (Purple) -->
+                <path d="M 50 70 Q 150 68, 260 72 T 420 69 T 570 71 T 680 70" fill="none" stroke="#7c3aed" stroke-width="2.2" />
+                <!-- Curve 2 (Orange) -->
+                <path d="M 50 95 Q 140 92, 280 97 T 440 94 T 560 96 T 680 95" fill="none" stroke="#ea580c" stroke-width="2" />
+
+                <text x="50" y="154" font-size="8" fill="#94a3b8">00:00</text>
+                <text x="350" y="154" font-size="8" fill="#94a3b8">01:30</text>
+                <text x="660" y="154" font-size="8" fill="#94a3b8">03:00</text>
+            </svg>
+        </div>
+
+        <div class="rep-footer">
+            <span>Template Key: @Model.TemplateKey (Revision @Model.Revision)</span>
+            <span>Electronic Batch Record System &bull; GAMP 5 Category 4</span>
+            <span>Page 3 of 4</span>
+        </div>
+    </div>
+
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!--  PAGE 4: 21 CFR PART 11 ALARMS, AUDIT TRAIL & SIGN-OFF             -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div class="report-sheet zoom-85" id="sheet-p4">
+        @if (!isApproved)
+        {
+            <div class="watermark-overlay" id="wm-p4">DRAFT</div>
+        }
+
+        <!-- Repeating Header on Page 4 -->
+        <div class="rep-header">
+            <div>
+                <div class="rep-company-title">@companyName.ToUpperInvariant()</div>
+                <div class="rep-site-sub">Batch: B-20261009-01 &bull; Product: Paracetamol 500mg DC &bull; Machine: @equipCode</div>
+            </div>
+            <div class="rep-meta-box">
+                <div>EBR-@Model.TemplateKey-REV@Model.Revision</div>
+                <div>Status: <span class="rep-status-badge @(isApproved ? "status-approved" : "status-draft")">@Model.Status</span></div>
+            </div>
+        </div>
+
+        <!-- Section: 21 CFR Part 11 Batch Alarms -->
+        <div class="rep-section-title">
+            <span>Batch Alarm Occurrences &amp; Acknowledgments</span>
+            <span class="rep-section-tag">Section 4</span>
+        </div>
+
+        <table class="rep-table">
+            <thead>
+                <tr>
+                    <th style="width: 18%;">Raised Timestamp</th>
+                    <th style="width: 18%;">Cleared Timestamp</th>
+                    <th style="width: 15%;">Alarm Tag / ID</th>
+                    <th style="width: 10%;" class="center">Class</th>
+                    <th>Alarm Message Description</th>
+                    <th style="width: 14%;">Acked By</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>@DateTime.Now.AddHours(-2).AddMinutes(14).ToString("HH:mm:ss")</td>
+                    <td>@DateTime.Now.AddHours(-2).AddMinutes(15).ToString("HH:mm:ss")</td>
+                    <td><code>ALM_FEEDER_DEV</code></td>
+                    <td class="center"><span style="color:#d97706; font-weight:700;">Warning</span></td>
+                    <td>Feeder hopper low powder level detected</td>
+                    <td>operator_01</td>
+                </tr>
+                <tr>
+                    <td>@DateTime.Now.AddHours(-1).AddMinutes(40).ToString("HH:mm:ss")</td>
+                    <td>@DateTime.Now.AddHours(-1).AddMinutes(41).ToString("HH:mm:ss")</td>
+                    <td><code>ALM_DOOR_INTERLOCK</code></td>
+                    <td class="center"><span style="color:#2563eb; font-weight:700;">Info</span></td>
+                    <td>Inspection guard interlock opened for sampling</td>
+                    <td>operator_01</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Section: Audit Trail -->
+        <div class="rep-section-title">
+            <span>21 CFR Part 11 Audit Trail &amp; Reason For Change</span>
+            <span class="rep-section-tag">Section 5</span>
+        </div>
+
+        <table class="rep-table">
+            <thead>
+                <tr>
+                    <th style="width: 16%;">Timestamp</th>
+                    <th style="width: 12%;">User</th>
+                    <th style="width: 18%;">Parameter</th>
+                    <th style="width: 10%;">Old Value</th>
+                    <th style="width: 10%;">New Value</th>
+                    <th>Regulatory Reason For Change</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>@DateTime.Now.AddHours(-2).AddMinutes(45).ToString("HH:mm:ss")</td>
+                    <td>supervisor_01</td>
+                    <td>FeederSpeed_SP</td>
+                    <td>33.0 RPM</td>
+                    <td>35.0 RPM</td>
+                    <td>Granule density compensation as per SOP-MFG-042</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Section: Multi-Tier Electronic Signatures -->
+        <div class="rep-section-title">
+            <span>21 CFR Part 11 Electronic Batch Sign-Off Workflow</span>
+            <span class="rep-section-tag">Final Approval</span>
+        </div>
+
+        <div class="rep-sig-grid">
+            <div class="rep-sig-box">
+                <div class="rep-sig-role">Tier 1: Machine Operator</div>
+                <div class="rep-sig-line">Executed By: <strong>operator_01</strong></div>
+                <div class="rep-sig-line">Date/Time: @DateTime.Now.ToString("dd-MMM-yyyy HH:mm:ss")</div>
+                <div class="rep-sig-line">Meaning: <em>Batch Execution Completed</em></div>
+                <div class="rep-sig-badge">&#10004; Verified &amp; Signed</div>
+            </div>
+
+            <div class="rep-sig-box">
+                <div class="rep-sig-role">Tier 2: Production Supervisor</div>
+                <div class="rep-sig-line">Verified By: <strong>supervisor_01</strong></div>
+                <div class="rep-sig-line">Date/Time: @DateTime.Now.ToString("dd-MMM-yyyy HH:mm:ss")</div>
+                <div class="rep-sig-line">Meaning: <em>Process Verification &amp; In-Spec</em></div>
+                <div class="rep-sig-badge">&#10004; Verified &amp; Signed</div>
+            </div>
+
+            <div class="rep-sig-box">
+                <div class="rep-sig-role">Tier 3: Quality Assurance (QA)</div>
+                <div class="rep-sig-line">Disposition: <strong>qa_manager_01</strong></div>
+                <div class="rep-sig-line">Date/Time: @DateTime.Now.ToString("dd-MMM-yyyy HH:mm:ss")</div>
+                <div class="rep-sig-line">Meaning: <em>Formal QA Batch Disposition Release</em></div>
+                <div class="rep-sig-badge" style="@(!isApproved ? "background:#fef2f2; color:#b91c1c; border-color:#fecaca;" : "")">
+                    @(isApproved ? "✔ QA Released" : "⏳ Pending Final QA")
+                </div>
+            </div>
+        </div>
+
+        <!-- Electronic Signature Hash Seal -->
+        <div style="margin-top: 18px; border: 1px dashed #cbd5e1; padding: 6px 10px; font-size: 8px; color: #64748b; font-family: monospace; border-radius: 4px;">
+            21 CFR Part 11 SHA-256 Cryptographic Hash Seal:
+            <span style="color:#0f172a; font-weight:700;">e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855</span>
+            &bull; Tamper-Evident Immutable Digital Record
+        </div>
+
+        <div class="rep-footer">
+            <span>Template Key: @Model.TemplateKey (Revision @Model.Revision)</span>
+            <span>Electronic Batch Record System &bull; GAMP 5 Category 4</span>
+            <span>Page 4 of 4</span>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    function setZoom(zoomClass) {
+        document.querySelectorAll('.report-sheet').forEach(sheet => {
+            sheet.classList.remove('zoom-100', 'zoom-85', 'zoom-70');
+            sheet.classList.add(zoomClass);
+        });
+    }
+
+    function switchTemplate(id) {
+        window.location.href = '/Templates/Preview/' + id + '?equipmentId=' + document.getElementById('selEquipment').value;
+    }
+
+    function switchEquipment(eqId) {
+        window.location.href = '/Templates/Preview/@Model.Id?equipmentId=' + eqId;
+    }
+
+    function filterPage(val) {
+        const p1 = document.getElementById('sheet-p1');
+        const p2 = document.getElementById('sheet-p2');
+        const p3 = document.getElementById('sheet-p3');
+        const p4 = document.getElementById('sheet-p4');
+        p1.style.display = (val === 'all' || val === 'p1') ? 'block' : 'none';
+        p2.style.display = (val === 'all' || val === 'p2') ? 'block' : 'none';
+        p3.style.display = (val === 'all' || val === 'p3') ? 'block' : 'none';
+        p4.style.display = (val === 'all' || val === 'p4') ? 'block' : 'none';
+    }
+
+    function toggleWatermark() {
+        const overlays = document.querySelectorAll('.watermark-overlay');
+        const btn = document.getElementById('wmStatus');
+        let isShowing = overlays.length > 0 && overlays[0].style.display !== 'none';
+        overlays.forEach(o => o.style.display = isShowing ? 'none' : 'block');
+        btn.innerText = isShowing ? 'None (Clean)' : 'DRAFT';
+    }
+</script>

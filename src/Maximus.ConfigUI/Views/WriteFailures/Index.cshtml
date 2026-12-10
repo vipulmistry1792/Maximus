@@ -1,0 +1,175 @@
+@model List<WriteFailureAction>
+@{
+    ViewData["Title"] = "Write Failures";
+    var uncovered = ViewBag.Uncovered as List<string> ?? new List<string>();
+    var liveTags = ViewBag.LiveTags as HashSet<string> ?? new HashSet<string>();
+    var openFaults = ViewBag.OpenFaults as List<AlarmHistory> ?? new List<AlarmHistory>();
+}
+
+<h1>Write-Failure Actions</h1>
+<p class="lead">
+    What the service does when a batch record <strong>cannot</strong> be written. Drives a WinCC
+    tag so the operator station raises its own alarm, and records a database alert that appears
+    in the active-alarm list and on the batch report&rsquo;s alarm page. Both clear automatically
+    when the next write to the same target succeeds.
+</p>
+
+@if (openFaults.Count > 0)
+{
+    <div class="card" style="border-color:#fecaca">
+        <h2 style="color:var(--err)">Open write failures (@openFaults.Count)</h2>
+        <p class="muted">
+            A batch record was not saved. Investigate before the batch is reviewed &mdash; the
+            report for that batch is incomplete.
+        </p>
+        <table>
+            <thead>
+            <tr><th>Raised (UTC)</th><th>Source</th><th>Priority</th><th>Message</th><th></th></tr>
+            </thead>
+            <tbody>
+            @foreach (var a in openFaults)
+            {
+                <tr>
+                    <td>@a.RaisedUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td><code>@a.TagName</code></td>
+                    <td><span class="badge hh">@a.Priority</span></td>
+                    <td>@a.Message</td>
+                    <td style="white-space:nowrap">
+                        <form asp-action="Acknowledge" method="post" class="inline"
+                              onsubmit="return confirm('Acknowledge and clear this data-loss alarm? This is recorded against your user name.');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@a.Id" />
+                            <input type="text" name="reason" placeholder="Reason (recorded)"
+                                   style="width:180px;display:inline-block;margin-right:6px" />
+                            <button class="btn btn-sm btn-secondary" type="submit">Acknowledge</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (uncovered.Count > 0)
+{
+    <div class="alert err">
+        <strong>Not covered:</strong> @string.Join(", ", uncovered).
+        These tables have enabled write mappings but no failure action, so a lost record raises
+        only the built-in database alert &mdash; no WinCC tag is driven and the operator station
+        stays silent. Add an action for each.
+    </div>
+}
+
+<div class="actions">
+    <div class="muted">@Model.Count action(s) configured.</div>
+    <a class="btn btn-primary" asp-action="Create">Add action</a>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="card">
+        <p class="muted">
+            Nothing configured. Until an action exists the service falls back to a built-in default:
+            it still writes an <code>AlarmHistory</code> alert on failure, but it cannot drive a
+            fault tag, because only the site knows which WinCC tag carries the alarm.
+            Run <code>db/08_write_failure_actions.sql</code> to seed the six standard rows, or add
+            them here.
+        </p>
+    </div>
+}
+else
+{
+    <table>
+        <thead>
+        <tr>
+            <th>Target</th>
+            <th>Row group</th>
+            <th>Fault tag</th>
+            <th>On fail &rarr; recover</th>
+            <th>DB alert</th>
+            <th>Priority</th>
+            <th>Suppress</th>
+            <th>Enabled</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        @foreach (var m in Model)
+        {
+            var tagMissing = !string.IsNullOrWhiteSpace(m.FailureTagKey) && !liveTags.Contains(m.FailureTagKey!);
+            <tr>
+                <td><strong>@m.TargetTable</strong></td>
+                <td>@(string.IsNullOrWhiteSpace(m.RowGroup) ? "(any)" : m.RowGroup)</td>
+                <td>
+                    @if (string.IsNullOrWhiteSpace(m.FailureTagKey))
+                    {
+                        <span class="muted">none &mdash; database alert only</span>
+                    }
+                    else
+                    {
+                        <code>@m.FailureTagKey</code>
+                        @if (tagMissing)
+                        {
+                            <br /><span class="badge hh">tag not acquired</span>
+                        }
+                    }
+                </td>
+                <td>
+                    @if (string.IsNullOrWhiteSpace(m.FailureTagKey))
+                    {
+                        <span class="muted">&ndash;</span>
+                    }
+                    else
+                    {
+                        <code>@m.FailureValue</code>
+                        <text> &rarr; </text>
+                        @if (m.ResetTagOnSuccess)
+                        {
+                            <code>@m.ResetValue</code>
+                        }
+                        else
+                        {
+                            <span class="muted">manual reset</span>
+                        }
+                    }
+                </td>
+                <td>
+                    <span class="badge @(m.RaiseDatabaseAlarm ? "on" : "off")">@(m.RaiseDatabaseAlarm ? "alarm" : "no alarm")</span>
+                    <span class="badge @(m.WriteEventHistory ? "on" : "off")">@(m.WriteEventHistory ? "event" : "no event")</span>
+                </td>
+                <td>@m.Priority</td>
+                <td>@(m.RepeatSuppressionSeconds == 0 ? "never" : $"{m.RepeatSuppressionSeconds}s")</td>
+                <td><span class="badge @(m.Enabled ? "on" : "off")">@(m.Enabled ? "on" : "off")</span></td>
+                <td style="white-space:nowrap">
+                    <a class="btn btn-sm btn-secondary" asp-action="Edit" asp-route-id="@m.Id">Edit</a>
+                    <form asp-action="Delete" method="post" class="inline"
+                          onsubmit="return confirm('Delete this write-failure action? Failures of @m.TargetTable will fall back to the database-alert-only default.');">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@m.Id" />
+                        <button class="btn btn-sm btn-danger" type="submit">Delete</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+<div class="card" style="margin-top:20px">
+    <h2>What counts as a failure</h2>
+    <p class="muted">Every one of these drives the action for the affected table:</p>
+    <table>
+        <thead><tr><th>Operation</th><th>Meaning</th></tr></thead>
+        <tbody>
+        <tr><td><code>Insert</code> / <code>Update</code> / <code>Upsert</code></td>
+            <td>The SQL statement threw &mdash; type clash, constraint, deadlock, dead connection.</td></tr>
+        <tr><td><code>Update</code> (no row)</td>
+            <td>An end-of-batch UPDATE matched nothing: the batch-start record is missing, so the end time was lost.</td></tr>
+        <tr><td><code>Resolve</code></td>
+            <td>The trigger fired but not one mapped column had a usable value &mdash; the PLC handed over a batch and no row was even attempted.</td></tr>
+        <tr><td><code>PostAction</code></td>
+            <td>The row committed but the handshake back to the PLC failed, so the trigger was not reset and the PLC will re-fire.</td></tr>
+        </tbody>
+    </table>
+</div>

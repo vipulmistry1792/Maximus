@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Maximus.Auth.TestHost</RootNamespace>
+    <AssemblyName>Maximus.Auth.TestHost</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\src\Maximus.Auth.Core\Maximus.Auth.Core.csproj" />
+    <ProjectReference Include="..\src\Maximus.Auth.Infrastructure\Maximus.Auth.Infrastructure.csproj" />
+    <ProjectReference Include="..\src\Maximus.Auth.Wpf\Maximus.Auth.Wpf.csproj" />
+    <ProjectReference Include="..\src\Maximus.Auth.WinCC\Maximus.Auth.WinCC.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\src\Maximus.Auth.WinCC\Maximus.Auth.WinCC.ini">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DevExpress.Win" Version="22.2.3" />
+  </ItemGroup>
+</Project>
+

@@ -1,0 +1,178 @@
+@model List<TagMaster>
+@{
+    ViewData["Title"] = "Tags";
+    var cfgs = ViewBag.Configs as Dictionary<string, TagConfiguration> ?? new();
+    int total = ViewBag.TotalCount ?? Model.Count;
+    int filtered = ViewBag.FilteredCount ?? Model.Count;
+}
+
+<div class="actions">
+    <div>
+        <h1>Tags</h1>
+        <p class="lead">Address, data type and acquisition settings. Showing @Model.Count of @total configured tag(s).</p>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <a class="btn btn-secondary" asp-action="ImportWinCc" title="Import Connections &amp; Select Tags from WinCC Explorer .txt or .xlsx export">📥 Import WinCC (.txt / .xlsx)</a>
+        <button type="button" class="btn btn-secondary" onclick="OpcTagBrowser.open({ mode: 'batch' })">🔍 Browse OPC Server...</button>
+        <a class="btn btn-secondary" asp-controller="Mappings" asp-action="Batch" title="Bulk map tags to database tables">Tag Map</a>
+        <a class="btn btn-secondary" asp-action="ExportCsv">⬇ Export CSV</a>
+        <button type="button" class="btn btn-secondary" onclick="toggleImportCard()">⬆ Import CSV</button>
+        <a class="btn btn-primary" asp-action="Create">+ Add Tag</a>
+    </div>
+</div>
+
+<!-- Collapsible Import CSV Form -->
+<div id="importCard" class="card" style="display: none; background: #f8fafc; border: 1px dashed var(--accent);">
+    <h2>Import Tags from CSV</h2>
+    <p class="muted">Upload a UTF-8 CSV with columns: <code>TagKey,DeviceKey,Name,NodeId,DataType,Units,Enabled,Mode,SamplingIntervalMs,PublishingIntervalMs,Deadband,QueueSize,Historize</code>.</p>
+    
+    <form asp-action="ImportCsv" method="post" enctype="multipart/form-data" style="display: flex; gap: 12px; align-items: flex-end;">
+        @Html.AntiForgeryToken()
+        <div style="flex: 1;">
+            <label for="csvFile">Select CSV File</label>
+            <input type="file" id="csvFile" name="file" accept=".csv" required />
+        </div>
+        <button type="submit" class="btn btn-primary">Upload &amp; Import</button>
+        <button type="button" class="btn btn-secondary" onclick="toggleImportCard()">Cancel</button>
+    </form>
+</div>
+
+<form method="get" class="card" style="padding: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+    <input type="text" id="tagSearchBox" name="q" value="@ViewBag.Q" placeholder="Search tag key, name, or address (press / to focus)..." style="flex: 2; min-width: 240px;" />
+    <select name="device" style="flex: 1; min-width: 150px;" onchange="this.form.submit()">
+        <option value="">All Devices / Servers</option>
+        @foreach (var d in (ViewBag.Devices as List<string> ?? new List<string>()))
+        {
+            <option value="@d" selected="@(string.Equals(ViewBag.DeviceFilter as string, d, StringComparison.OrdinalIgnoreCase))">@d</option>
+        }
+    </select>
+    <select name="status" style="width: 140px;" onchange="this.form.submit()">
+        <option value="">All Status</option>
+        <option value="enabled" selected="@(string.Equals(ViewBag.StatusFilter as string, "enabled", StringComparison.OrdinalIgnoreCase))">Enabled Only</option>
+        <option value="disabled" selected="@(string.Equals(ViewBag.StatusFilter as string, "disabled", StringComparison.OrdinalIgnoreCase))">Disabled Only</option>
+    </select>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    @if (!string.IsNullOrWhiteSpace(ViewBag.Q as string) || !string.IsNullOrWhiteSpace(ViewBag.DeviceFilter as string) || !string.IsNullOrWhiteSpace(ViewBag.StatusFilter as string))
+    {
+        <a class="btn btn-secondary" asp-action="Index">Reset</a>
+    }
+</form>
+
+<div class="table-responsive">
+<table class="sticky-table">
+    <thead>
+        <tr>
+            <th>Tag key</th>
+            <th>Address (NodeId / S7)</th>
+            <th>Type</th>
+            <th>Mode</th>
+            <th>Sampling</th>
+            <th>Deadband</th>
+            <th style="text-align: center;">Status</th>
+            <th style="text-align: right;">Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var t in Model)
+        {
+            cfgs.TryGetValue(t.TagKey, out var c);
+            <tr id="row-@t.Id">
+                <td>
+                    <strong>@t.TagKey</strong>
+                    <div class="muted">@t.Name @(string.IsNullOrEmpty(t.Units) ? "" : $"({t.Units})")</div>
+                </td>
+                <td><code>@t.NodeId</code></td>
+                <td><span class="badge proto">@t.DataType</span></td>
+                <td>@(c?.Mode.ToString() ?? "-")</td>
+                <td class="muted">@(c is null ? "-" : c.SamplingIntervalMs + " ms")</td>
+                <td class="muted">@(c is null ? "-" : c.Deadband.ToString())</td>
+                <td style="text-align: center;">
+                    <div style="display: inline-flex; align-items: center; gap: 6px; justify-content: center;">
+                        <button type="button" 
+                                id="toggle-btn-@t.Id"
+                                class="badge @(t.Enabled ? "on" : "off")"
+                                style="cursor: pointer; border: none;"
+                                onclick="toggleTagStatus(@t.Id)">
+                            @(t.Enabled ? "Enabled" : "Disabled")
+                        </button>
+                        @if (c?.Historize == true)
+                        {
+                            <span class="badge" style="background: #0284c7; color: white; padding: 2px 6px; font-size: 11px;" title="Historize enabled: Writes trends to TagHistory">Hist</span>
+                        }
+                    </div>
+                </td>
+                <td style="text-align: right;">
+                    <a class="btn btn-secondary btn-sm" asp-action="Edit" asp-route-id="@t.Id">Edit</a>
+                    <form class="inline" asp-action="Delete" asp-route-id="@t.Id" method="post" onsubmit="return confirm('Delete tag @t.TagKey?');">
+                        @Html.AntiForgeryToken()
+                        <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr><td colspan="8" class="muted" style="text-align: center; padding: 24px;">No tags found matching criteria.</td></tr>
+        }
+    </tbody>
+</table>
+</div>
+
+<partial name="_OpcTagBrowserModal" />
+
+@section Scripts {
+<script>
+function toggleImportCard() {
+    var card = document.getElementById("importCard");
+    card.style.display = card.style.display === "none" ? "block" : "none";
+}
+
+function toggleTagStatus(id) {
+    var btn = document.getElementById("toggle-btn-" + id);
+    var prev = btn.innerText;
+    btn.innerText = "...";
+    var csrf = document.querySelector('meta[name="ccs-csrf-token"]')?.getAttribute('content') || '';
+
+    fetch('@Url.Action("Toggle", "Tags")/' + id, {
+        method: 'POST',
+        headers: {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'RequestVerificationToken': csrf
+        }
+    })
+    .then(response => {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+    })
+    .then(data => {
+        if (data && data.success) {
+            if (data.enabled) {
+                btn.className = "badge on";
+                btn.innerText = "Enabled";
+            } else {
+                btn.className = "badge off";
+                btn.innerText = "Disabled";
+            }
+            if (window.CcsToast) CcsToast.success('Tags', 'Updated', 'Tag status set to ' + (data.enabled ? 'Enabled' : 'Disabled') + '.');
+        } else {
+            btn.innerText = prev;
+            if (window.CcsToast) CcsToast.error('Tags', 'Toggle Failed', 'Could not update tag status.');
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        btn.innerText = prev;
+        if (window.CcsToast) CcsToast.error('Tags', 'Request Error', 'Error updating tag status (' + err.message + ').');
+    });
+}
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+        e.preventDefault();
+        var box = document.getElementById('tagSearchBox');
+        if (box) { box.focus(); box.select(); }
+    }
+});
+</script>
+}

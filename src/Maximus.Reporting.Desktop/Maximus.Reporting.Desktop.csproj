@@ -1,0 +1,84 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- WinForms desktop. Matches the rest of the solution on .NET 8.
+         DevExpress 22.2 assemblies target net6.0-windows and load/run on the
+         net8.0 runtime. If your DevExpress build tooling refuses net8, change the
+         single line below to net7.0-windows (nothing else needs to change). -->
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Maximus.Reporting.Desktop</RootNamespace>
+    <AssemblyName>Maximus.Reporting.Desktop</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- DevExpress ships large XML doc/satellite sets; keep the build quiet. -->
+    <NoWarn>$(NoWarn);CS1591;NU1701</NoWarn>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <Product>CCS Batch Reporting</Product>
+  </PropertyGroup>
+
+  <!-- ============================================================
+       DevExpress WinForms + Reporting, v22.2.3.
+       These come from the DevExpress NuGet feed, NOT nuget.org.
+       Add the feed once (see README) e.g.:
+         dotnet nuget add source https://nuget.devexpress.com/YOUR-KEY/api \
+             -n DevExpress
+       DevExpress.Win        -> Grid, Ribbon, Editors, LookAndFeel/skins
+       DevExpress.Win.Reporting -> XtraReports engine, Document Viewer,
+                                    End-User Report Designer (transitively
+                                    pulls DevExpress.Reporting.Core)
+       ============================================================ -->
+  <ItemGroup>
+    <PackageReference Include="DevExpress.Win" Version="22.2.3" />
+    <PackageReference Include="DevExpress.Win.Reporting" Version="22.2.3" />
+  </ItemGroup>
+
+  <!-- Host / configuration / DI, same versions as the Worker uses. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="8.0.1" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+    <PackageReference Include="Dapper" Version="2.1.35" />
+    <!-- Direct connection to the separate audit database (WinCC cl_traildata). Version
+         matches the one EF Core 8's SqlServer provider already brings in transitively. -->
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="5.1.5" />
+  </ItemGroup>
+
+  <!-- Reuse the existing Clean Architecture layers. No data-access or domain
+       logic is duplicated: this app is a presentation head over the same
+       CcsDbContext, IReportService, IReportTemplateService and IAuditService. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Maximus.Core\Maximus.Core.csproj" />
+    <ProjectReference Include="..\Maximus.Configuration\Maximus.Configuration.csproj" />
+    <ProjectReference Include="..\Maximus.Application\Maximus.Application.csproj" />
+    <ProjectReference Include="..\Maximus.Infrastructure.Sql\Maximus.Infrastructure.Sql.csproj" />
+    <ProjectReference Include="..\Maximus.Notifications\Maximus.Notifications.csproj" />
+    <ProjectReference Include="..\Maximus.Licensing\Maximus.Licensing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- The Crystal Reports binding contract. Copied to Datasets\ next to the exe so a
+         report designer can start laying out a .rpt before the first batch has ever
+         been exported. The application overwrites it whenever "Export Schema" or
+         "Export DataSet" runs, which is how a schema change reaches the designer. -->
+    <None Update="Reports\Datasets\BatchReportDataSet.xsd">
+      <Link>Datasets\BatchReportDataSet.xsd</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Service Include="{c0c07587-41a7-46c8-8fbd-3f9c8ebe2ddc}" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Reports\Crystal_reports\" />
+  </ItemGroup>
+
+</Project>

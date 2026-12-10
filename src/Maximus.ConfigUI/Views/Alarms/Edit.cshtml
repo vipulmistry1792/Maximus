@@ -1,0 +1,121 @@
+@model AlarmConfiguration
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Add alarm" : "Edit alarm";
+    var tags = ViewBag.Tags as List<string> ?? new();
+    var classes = ViewBag.Classes as string[] ?? Array.Empty<string>();
+}
+<h1>@ViewData["Title"]</h1>
+<p class="lead">Limits are optional — leave a field blank to disable that limit. Order must be LL ≤ L ≤ H ≤ HH.</p>
+
+<form asp-action="Save" method="post" class="card">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="CreatedAtUtc" />
+    <input type="hidden" asp-for="CreatedBy" />
+
+    <div class="row3">
+        <div>
+            <label asp-for="TagKey">Tag</label>
+            <select asp-for="TagKey">
+                <option value="">— select a tag —</option>
+                @foreach (var t in tags) { <option value="@t" selected="@(Model.TagKey == t)">@t</option> }
+            </select>
+        </div>
+        <div>
+            <label asp-for="AlarmClass">Alarm class</label>
+            <select asp-for="AlarmClass">
+                @foreach (var c in classes) { <option value="@c" selected="@(Model.AlarmClass == c)">@c</option> }
+            </select>
+        </div>
+        <div>
+            <label asp-for="Priority">Priority (1–16)</label>
+            <input asp-for="Priority" type="number" min="1" max="16" />
+            <div class="hint">HH / LL are auto-escalated by 4</div>
+        </div>
+    </div>
+
+    <h2>Alarm kind</h2>
+    <div class="row3">
+        <div>
+            <label asp-for="AlarmType">Type</label>
+            <select asp-for="AlarmType" id="atype">
+                <option value="Limit" selected="@(Model.AlarmType == "Limit")">Limit (analog HH/H/L/LL)</option>
+                <option value="Bit"   selected="@(Model.AlarmType == "Bit")">Bit (one bit of a word tag)</option>
+            </select>
+            <div class="hint">The WinCC CCS project uses <strong>Bit</strong> alarms — 178 alarms packed into DWORDs.</div>
+        </div>
+        <div class="bitonly">
+            <label asp-for="BitNumber">Bit number (0–31)</label>
+            <input asp-for="BitNumber" type="number" min="0" max="31" />
+        </div>
+        <div class="bitonly">
+            <label asp-for="AlarmNumber">WinCC message no.</label>
+            <input asp-for="AlarmNumber" type="number" />
+            <div class="hint">Traceability back to the WinCC alarm list</div>
+        </div>
+    </div>
+    <div class="bitonly">
+        <label asp-for="MessageText">Message text (bit alarms)</label>
+        <input asp-for="MessageText" />
+        <div class="hint">The literal WinCC text. Used verbatim; the template below is ignored for bit alarms.</div>
+    </div>
+
+    <h2 class="limitonly">Limits</h2>
+    <div class="row4 limitonly">
+        <div><label asp-for="LowLow">LowLow (LL)</label><input asp-for="LowLow" type="number" step="any" /></div>
+        <div><label asp-for="Low">Low (L)</label><input asp-for="Low" type="number" step="any" /></div>
+        <div><label asp-for="High">High (H)</label><input asp-for="High" type="number" step="any" /></div>
+        <div><label asp-for="HighHigh">HighHigh (HH)</label><input asp-for="HighHigh" type="number" step="any" /></div>
+    </div>
+
+    <h2 class="limitonly">Deviation from setpoint (optional)</h2>
+    <div class="row limitonly">
+        <div><label asp-for="Setpoint">Setpoint</label><input asp-for="Setpoint" type="number" step="any" /></div>
+        <div>
+            <label asp-for="DeviationLimit">Deviation limit (±)</label>
+            <input asp-for="DeviationLimit" type="number" step="any" />
+            <div class="hint">Alarm when |value − setpoint| exceeds this</div>
+        </div>
+    </div>
+
+    <h2>Behaviour</h2>
+    <div class="row3">
+        <div>
+            <label asp-for="Hysteresis">Hysteresis</label>
+            <input asp-for="Hysteresis" type="number" step="any" />
+            <div class="hint">Value must return inside the limit by this much before clearing (stops chatter)</div>
+        </div>
+        <div>
+            <label asp-for="DelayMs">Delay / debounce (ms)</label>
+            <input asp-for="DelayMs" type="number" />
+            <div class="hint">Must stay out of limits this long before raising</div>
+        </div>
+        <div>
+            <label>Options</label>
+            <label style="font-weight:400"><input asp-for="AlarmOnBadQuality" type="checkbox" /> Alarm on bad quality</label>
+            <label style="font-weight:400"><input asp-for="RequiresAck" type="checkbox" /> Requires acknowledgement</label>
+            <label style="font-weight:400"><input asp-for="Enabled" type="checkbox" /> Enabled</label>
+        </div>
+    </div>
+
+    <label asp-for="MessageTemplate">Message template</label>
+    <input asp-for="MessageTemplate" />
+    <div class="hint">Placeholders: <code>{tag}</code> <code>{value}</code> <code>{limit}</code> <code>{type}</code></div>
+
+    <div style="margin-top:20px">
+        <button class="btn btn-primary" type="submit">Save</button>
+        <a class="btn btn-secondary" asp-action="Index">Cancel</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+    function updAlarmKind() {
+        const bit = document.getElementById('atype').value === 'Bit';
+        document.querySelectorAll('.bitonly').forEach(e => e.style.display = bit ? '' : 'none');
+        document.querySelectorAll('.limitonly').forEach(e => e.style.display = bit ? 'none' : '');
+    }
+    document.getElementById('atype').addEventListener('change', updAlarmKind);
+    updAlarmKind();
+</script>
+}

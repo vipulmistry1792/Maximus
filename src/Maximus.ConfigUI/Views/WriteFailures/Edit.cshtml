@@ -1,0 +1,157 @@
+@model WriteFailureAction
+@{
+    ViewData["Title"] = Model.Id == 0 ? "New Write-Failure Action" : "Edit Write-Failure Action";
+    var tags = ViewBag.Tags as List<string> ?? new List<string>();
+    var valueTypes = ViewBag.ValueTypes as string[] ?? Array.Empty<string>();
+    var tables = ViewBag.TargetTables as IReadOnlyList<string> ?? new List<string>();
+    var groups = ViewBag.RowGroups as List<string> ?? new List<string>();
+}
+
+<h1>@ViewData["Title"]</h1>
+<p class="lead">
+    Fires when a write into the target table fails. The tag write is what reaches the operator;
+    the database alert is what reaches the batch report and the reviewer.
+</p>
+
+<form asp-action="Save" method="post" class="card">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="CreatedAtUtc" />
+    <input type="hidden" asp-for="CreatedBy" />
+
+    <h2>Scope</h2>
+    <div class="row4">
+        <div>
+            <label asp-for="TargetTable">Target table</label>
+            <input asp-for="TargetTable" list="tableList" />
+            <datalist id="tableList">
+                @foreach (var t in tables) { <option value="@t"></option> }
+            </datalist>
+            <div class="hint">Must match the mapping&rsquo;s target table exactly.</div>
+        </div>
+        <div>
+            <label asp-for="RowGroup">Row group</label>
+            <input asp-for="RowGroup" list="groupList" />
+            <datalist id="groupList">
+                @foreach (var g in groups) { <option value="@g"></option> }
+            </datalist>
+            <div class="hint">Leave blank for <strong>any</strong> row group on this table &mdash; the usual setting.</div>
+        </div>
+        <div>
+            <label asp-for="Name">Name</label>
+            <input asp-for="Name" placeholder="BatchHistory write fault" />
+        </div>
+        <div>
+            <label asp-for="Machine">Machine</label>
+            <input asp-for="Machine" />
+            <div class="hint">Recorded on the alarm and event rows.</div>
+        </div>
+    </div>
+    <label style="font-weight:400"><input asp-for="Enabled" type="checkbox" /> Enabled</label>
+
+    <h2>1 &middot; WinCC tag (raises the operator alarm)</h2>
+    <div class="row4">
+        <div>
+            <label asp-for="FailureTagKey">Fault tag</label>
+            <input asp-for="FailureTagKey" list="tagList" />
+            <datalist id="tagList">
+                @foreach (var t in tags) { <option value="@t"></option> }
+            </datalist>
+            <div class="hint">
+                The WinCC internal tag that carries the alarm message. Leave blank for a
+                database-only action.
+            </div>
+        </div>
+        <div>
+            <label asp-for="ValueType">Value type</label>
+            <select asp-for="ValueType">
+                @foreach (var v in valueTypes) { <option value="@v" selected="@(Model.ValueType == v)">@v</option> }
+            </select>
+        </div>
+        <div>
+            <label asp-for="FailureValue">Value on failure</label>
+            <input asp-for="FailureValue" />
+        </div>
+        <div>
+            <label asp-for="ResetValue">Value on recovery</label>
+            <input asp-for="ResetValue" />
+            <label style="font-weight:400"><input asp-for="ResetTagOnSuccess" type="checkbox" /> Reset automatically</label>
+        </div>
+    </div>
+
+    <div class="row3">
+        <div>
+            <label asp-for="ReasonTagKey">Reason tag (optional)</label>
+            <input asp-for="ReasonTagKey" list="tagList" />
+            <div class="hint">Shown on the fault faceplate.</div>
+        </div>
+        <div>
+            <label asp-for="ReasonValueType">Reason tag type</label>
+            <select asp-for="ReasonValueType">
+                @foreach (var v in valueTypes) { <option value="@v" selected="@(Model.ReasonValueType == v)">@v</option> }
+            </select>
+            <div class="hint">
+                <strong>String</strong> writes the error text; <strong>Int</strong>/<strong>Double</strong>
+                write the numeric reason code (1 SQL failed, 2 no row matched, 3 nothing resolved,
+                4 unsafe identifier, 5 handshake failed, 6 key unavailable).
+            </div>
+        </div>
+        <div>
+            <label asp-for="ReasonMaxLength">Reason max length</label>
+            <input asp-for="ReasonMaxLength" type="number" min="0" />
+            <div class="hint">Truncated to this, so a long SQL message cannot overflow a fixed-length WinCC text tag.</div>
+        </div>
+    </div>
+
+    <h2>2 &middot; Database alert (reaches the report and the reviewer)</h2>
+    <div class="row4">
+        <div>
+            <label>AlarmHistory</label>
+            <label style="font-weight:400"><input asp-for="RaiseDatabaseAlarm" type="checkbox" /> Raise an alarm row</label>
+            <label style="font-weight:400"><input asp-for="ClearAlarmOnSuccess" type="checkbox" /> Clear it on recovery</label>
+            <label style="font-weight:400"><input asp-for="RequiresAck" type="checkbox" /> Requires acknowledgement</label>
+        </div>
+        <div>
+            <label asp-for="AlarmClass">Alarm class</label>
+            <input asp-for="AlarmClass" />
+            <div class="hint">Keep it distinct from process classes so &ldquo;did we lose a record?&rdquo; can be filtered on its own.</div>
+        </div>
+        <div>
+            <label asp-for="Priority">Priority (1&ndash;16)</label>
+            <input asp-for="Priority" type="number" min="1" max="16" />
+            <div class="hint">A lost GMP record is normally 16.</div>
+        </div>
+        <div>
+            <label>EventHistory</label>
+            <label style="font-weight:400"><input asp-for="WriteEventHistory" type="checkbox" /> Write an event row</label>
+            <div class="hint">Never auto-cleared &mdash; survives the alarm lifecycle.</div>
+        </div>
+    </div>
+
+    <label asp-for="MessageTemplate">Message template</label>
+    <input asp-for="MessageTemplate" />
+    <div class="hint">
+        Substituted at raise time:
+        <code>{table}</code> <code>{group}</code> <code>{operation}</code> <code>{batch}</code>
+        <code>{error}</code> <code>{code}</code> <code>{time}</code> <code>{machine}</code>.
+        Truncated to 512 characters.
+    </div>
+
+    <h2>Throttling</h2>
+    <div class="row">
+        <div>
+            <label asp-for="RepeatSuppressionSeconds">Repeat suppression (seconds)</label>
+            <input asp-for="RepeatSuppressionSeconds" type="number" min="0" />
+            <div class="hint">
+                The dispatcher retries a failed write, so one lost batch produces several
+                exceptions seconds apart. Repeats inside this window are collapsed onto the
+                alarm already open. 0 = never suppress.
+            </div>
+        </div>
+    </div>
+
+    <div style="margin-top:20px">
+        <button class="btn btn-primary" type="submit">Save</button>
+        <a class="btn btn-secondary" asp-action="Index">Cancel</a>
+    </div>
+</form>

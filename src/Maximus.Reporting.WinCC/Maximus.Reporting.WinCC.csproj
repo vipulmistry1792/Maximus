@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Maximus.Reporting.WinCC — WinCC Explorer Embedded Batch Report Control (v2)
+  =======================================================================
+  Target : .NET Framework 4.8  (required by WinCC Classic V7.x / V8.x)
+  Type   : Windows Forms Class Library (NOT an executable)
+  COM    : Registered via Register-WinCC-Control.bat (regasm)
+  Embed  : WinCC Graphics Designer → Insert → .NET UserControl → CcsReportControl
+
+  This is a full port of Maximus.Reporting.Desktop (net8) so the DevExpress-based
+  Batch, Alarm and Audit reports render inside WinCC exactly as they do in the
+  desktop reporter — but as an embedded control, not an EXE.
+
+  The DevExpress runtime must be installed on the WinCC machine (v22.2).
+-->
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Release</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>Maximus.Reporting.WinCC</RootNamespace>
+    <AssemblyName>Maximus.Reporting.WinCC</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <RuntimeIdentifiers>win</RuntimeIdentifiers>
+    <FileAlignment>512</FileAlignment>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <Deterministic>true</Deterministic>
+    <RegisterForComInterop>false</RegisterForComInterop>
+    <UseWindowsForms>true</UseWindowsForms>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);CS1591;CS8632;NU1701</NoWarn>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <Optimize>true</Optimize>
+    <DebugType>pdbonly</DebugType>
+    <DefineConstants>TRACE</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+  <!--
+    DevExpress 22.2 (matches Maximus.Reporting.Desktop). Resolved from the NuGet
+    feed https://nuget.devexpress.com/<KEY>/api which must be configured once
+    on the build machine.
+
+    SQL access uses the classic System.Data.SqlClient built into .NET
+    Framework 4.8 — NO Microsoft.Data.SqlClient (which drags in
+    System.Runtime.CompilerServices.Unsafe / System.Buffers / SNI natives
+    that WinCC cannot bind-redirect when hosting the assembly).
+  -->
+  <ItemGroup>
+    <PackageReference Include="DevExpress.Win" Version="22.2.3" />
+    <PackageReference Include="DevExpress.Win.Reporting" Version="22.2.3" />
+    <PackageReference Include="DevExpress.Reporting.Core" Version="22.2.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Root -->
+    <Compile Include="CcsReportControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Polyfills.cs" />
+
+    <!-- Configuration -->
+    <Compile Include="Configuration\AlarmDatabaseOptions.cs" />
+    <Compile Include="Configuration\AuditDatabaseOptions.cs" />
+    <Compile Include="Configuration\BatchDataOptions.cs" />
+    <Compile Include="Configuration\IniFile.cs" />
+    <Compile Include="Configuration\ReportOptions.cs" />
+    <Compile Include="Configuration\ReportingOptions.cs" />
+    <Compile Include="Configuration\WinCcConfig.cs" />
+
+    <!-- Data -->
+    <Compile Include="Data\AlarmReader.cs" />
+    <Compile Include="Data\AuditTrailReader.cs" />
+    <Compile Include="Data\BatchReportDataSet.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Data\BatchReportDataSetBuilder.cs" />
+    <Compile Include="Data\BatchReportReader.cs" />
+    <Compile Include="Data\DynamicReportModels.cs" />
+    <Compile Include="Data\ExternalBatchProjection.cs" />
+    <Compile Include="Data\IAlarmReader.cs" />
+    <Compile Include="Data\IAuditTrailReader.cs" />
+    <Compile Include="Data\IBatchReportReader.cs" />
+    <Compile Include="Data\ReportModels.cs" />
+    <Compile Include="Data\SqlHelper.cs" />
+
+    <!-- Reports -->
+    <Compile Include="Reports\AlarmReportDocument.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Reports\AuditReportDocument.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Reports\BatchReportDocument.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Reports\DynamicReportDocument.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Reports\ReportBuilderKit.cs" />
+    <Compile Include="Reports\ReportFactory.cs" />
+    <Compile Include="Reports\ReportLogo.cs" />
+    <Compile Include="Reports\ReportTheme.cs" />
+
+    <!-- Security -->
+    <Compile Include="Security\WinCcUserContext.cs" />
+
+    <!-- Services -->
+    <Compile Include="Services\WinCcReportServices.cs" />
+
+    <!-- UI -->
+    <Compile Include="UI\AlarmRangeForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\AuditRangeForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\BatchBandSelectorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\IniConfigEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\PasswordPromptForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\SignOffForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\WinCcArchiveDataPreviewForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\WinCcArchiveTagSelectorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Properties\" />
+  </ItemGroup>
+    <ItemGroup>
+    <None Include="Maximus.Reporting.WinCC.ini">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Include="Maximus.Reporting.WinCC.ini.sample">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

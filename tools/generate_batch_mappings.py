@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""
+Generates the CCS batch write pipeline seed — TagWriteMapping + MappingPostAction —
+that feeds DynamicMappingSink, from the real seeded tag keys and the WinCC UserArchive
+batch-record shape (UA#Batch_Summary + UA#DataLog).
+
+Model (roller compactor = single production mode):
+  * Batch_Data_Prod : per-interval process snapshot while a batch runs. One row per
+    interval, all instrument columns in RowGroup 'prod'. Runtime-provisioned by
+    TargetTableProvisioner (typed from each tag's DataType) — no hand DDL needed.
+  * BatchHistory    : the batch header (one row per batch), Upserted on BatchId.
+                      Start stamped when Batch_Running goes true; End + handshake on END_BATCH.
+  * MappingPostAction: resets END_BATCH back to 0 after the header end-write (the WinCC handshake).
+
+Only columns that resolve to a REAL seeded tag are emitted. Unresolved columns are written
+as commented TODOs with the closest candidates, per machine — never fabricated.
+
+Reads the per-machine S7 seed for the authoritative tag list. Output:
+  db/seed/protocols/03_ccs_batch_mappings.sql
+Run after 00_ccs_servers.sql and the device/tag seed.
+"""
+import os, re
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+OUT = os.environ.get("CCS_SEED_OUT", os.path.join(REPO, "db", "seed", "protocols"))
+NOW = "2026-07-27T00:00:00+00:00"
+BY = "seed-gen"
+MACHINES = ["CCS1025", "CCS320", "CCS720"]
+
+# Batch_Data_Prod process columns (union of the WinCC DataLog tables across machines).
+PROCESS_COLS = [
+    "HFS_CURRENT", "VFS_CURRENT", "IFS_CURRENT", "SB_CURRENT", "ROLLS_CURRENT", "MILL_CURENT",
+    "HFS_SPEED", "VFS_SPEED", "IFS_SPEED", "SB_SPEED", "ROLLS_SPEED", "MILL_SPEED",
+    "ROLLS_PRESSURE", "ROLLS_FORCE", "ROLLS_GAP",
+]
+DRIVE_INSTANCE = {"HFS": "HFS", "VFS": "VFS", "IFS": "IFS", "SB": "SHEET_BREAKER",
+                  "ROLLS": "ROLLS", "MILL": "MILLS"}
+
+
+def q(s):
+    return "NULL" if s is None else "'" + str(s).replace("'", "''") + "'"
+
+
+def tag_names(machine):
+    f = os.path.join(OUT, f"{machine.lower()}_seed_s7.sql")
+    return set(re.findall(rf"INSERT INTO TagMaster \(.*?VALUES \('{machine}_S7\.([^']+)'", open(f).read()))
+
+
+def ci_find(ns, target):
+    """Case-insensitive exact tag lookup, returns the real cased key or None."""
+    low = target.lower()
+    for n in ns:
+        if n.lower() == low:
+            return n
+    return None
+
+
+def resolve(col, ns):
+    for pfx, inst in DRIVE_INSTANCE.items():
+        if col in (f"{pfx}_CURRENT", f"{pfx}_AMP") or (col == "MILL_CURENT" and pfx == "MILL"):
+            return ci_find(ns, f"{inst}.Output_Current")
+        if col in (f"{pfx}_SPEED", f"{pfx}_RPM"):
+            return ci_find(ns, f"{inst}.Calibrated_Speed_RPM")
+    if col == "ROLLS_PRESSURE":
+        for n in ns:  # prefer the ACTUAL rolls pressure, not setpoint/button/method
+            if re.search(r"actual.*pressure", n, re.I) and re.search(r"roll", n, re.I):
+                return n
+    if col == "ROLLS_FORCE":
+        for n in ns:
+            if re.search(r"roll.*force", n, re.I) and re.search(r"^AI_|actual", n, re.I) \
+               and not re.search(r"control|feedback|scaled|setpoint|alarm", n, re.I):
+                return n
+    if col == "ROLLS_GAP":
+        for n in ns:
+            if re.search(r"roll.*gap", n, re.I) and re.search(r"^AI_|actual", n, re.I) \
+               and not re.search(r"setpoint|alarm|control", n, re.I):
+                return n
+    return None
+
+
+def twm(name, tagkey, target_table, target_col, row_group, trigger, machine,
+        source_type="Tag", constant=None, operation="Insert", key_col=None, key_tag=None,
+        trigger_tag=None, interval=60000, aggregate="Last", ts_format=None, idem=None):
+    cols = ("Name, TagKey, SourceType, ConstantValue, TimestampFormat, TargetTable, TargetColumn, "
+            "Operation, KeyColumn, KeyTagKey, RowGroup, Trigger, TriggerTagKey, IntervalMs, "
+            "IntervalTagUnit, Aggregate, Scale, Offset, GoodQualityOnly, Enabled, CreatedAtUtc, CreatedBy")
+    return (f"INSERT INTO TagWriteMapping ({cols})\nVALUES ("
+            f"{q(name)}, {q(tagkey)}, {q(source_type)}, {q(constant)}, {q(ts_format)}, "
+            f"{q(target_table)}, {q(target_col)}, {q(operation)}, {q(key_col)}, {q(key_tag)}, "
+            f"{q(row_group)}, {q(trigger)}, {q(trigger_tag)}, {interval}, 'Seconds', {q(aggregate)}, "
+            f"1.0, 0, 1, 1, {q(NOW)}, {q(BY)});\n")
+
+
+def mpa(name, target_table, row_group, tagkey, value, vtype, order):
+    cols = ("Name, TargetTable, RowGroup, TagKey, Value, ValueType, [Order], Enabled, CreatedAtUtc, CreatedBy")
+    return (f"INSERT INTO MappingPostAction ({cols})\nVALUES ("
+            f"{q(name)}, {q(target_table)}, {q(row_group)}, {q(tagkey)}, {q(value)}, {q(vtype)}, "
+            f"{order}, 1, {q(NOW)}, {q(BY)});\n")
+
+
+def main():
+    out = []
+    out.append("-- CCS.DataService — batch write pipeline seed (TagWriteMapping + MappingPostAction)")
+    out.append("-- Auto-generated by tools/generate_batch_mappings.py from the real seeded tags and the")
+    out.append("-- WinCC UA#Batch_Summary / UA#DataLog record shape. Review before running.")
+    out.append("-- Prerequisite: 00_ccs_servers.sql + device/tag seed already applied.")
+    out.append("-- DataLog + Batch_Summary are created by db/schema/03_ccs_userarchive.sql; the provisioner only adds any missing mapped column.\n")
+
+    summary = {}
+    for m in MACHINES:
+        ns = tag_names(m)
+        dk = f"{m}_S7"
+        tbl = "DataLog"
+        rg = f"datalog_{m.lower()}"
+        batch_id_tag = f"{dk}.PLC_BATCH_NAME"
+        run_tag = f"{dk}.Batch_Running"
+        end_tag = f"{dk}.END_BATCH"
+        out.append(f"-- ============================================================ {m}")
+        out.append(f"-- DataLog: per-interval process snapshot (RowGroup '{rg}', keyed on Batch_ID)")
+        # row identity columns
+        out.append(twm(f"{m} datalog — Machine", "", tbl, "Machine", rg,
+                       "OnInterval", m, source_type="Constant", constant=m,
+                       key_col="Batch_ID", key_tag=batch_id_tag))
+        out.append(twm(f"{m} datalog — Batch_ID", batch_id_tag, tbl, "Batch_ID", rg,
+                       "OnInterval", m, key_col="Batch_ID", key_tag=batch_id_tag))
+        out.append(twm(f"{m} datalog — SampleTime", "", tbl, "SampleTimeUtc", rg,
+                       "OnInterval", m, source_type="Now", ts_format="yyyy-MM-dd HH:mm:ss"))
+        matched = miss = 0
+        for col in PROCESS_COLS:
+            t = resolve(col, ns)
+            if t:
+                matched += 1
+                out.append(twm(f"{m} datalog — {col}", f"{dk}.{t}", tbl, col, rg,
+                               "OnInterval", m, aggregate="Last"))
+            else:
+                miss += 1
+                cand = [n for n in ns if re.search(col.split('_')[0], n, re.I)][:3]
+                out.append(f"-- TODO {m}.{col}: no confident tag. candidates: {cand}")
+        # Batch header -> Batch_Summary (Upsert on Batch_ID)
+        out.append(f"\n-- Batch_Summary header (Upsert on Batch_ID) for {m}")
+        rgh = f"summary_{m.lower()}"
+        HT = "Batch_Summary"
+        out.append(twm(f"{m} summary — Machine", "", HT, "Machine", rgh,
+                       "OnTrigger", m, source_type="Constant", constant=m,
+                       operation="Upsert", key_col="Batch_ID", key_tag=batch_id_tag, trigger_tag=run_tag))
+        out.append(twm(f"{m} summary — Batch_ID (start)", batch_id_tag, HT, "Batch_ID", rgh,
+                       "OnTrigger", m, operation="Upsert", key_col="Batch_ID", key_tag=batch_id_tag,
+                       trigger_tag=run_tag, idem="Batch_ID"))
+        out.append(twm(f"{m} summary — Recipe_Name", f"{dk}.PLC_RECIPE_NAME", HT, "Recipe_Name", rgh,
+                       "OnTrigger", m, operation="Upsert", key_col="Batch_ID", key_tag=batch_id_tag, trigger_tag=run_tag))
+        out.append(twm(f"{m} summary — Product_Name", f"{dk}.PLC_PRODUCT_NAME", HT, "Product_Name", rgh,
+                       "OnTrigger", m, operation="Upsert", key_col="Batch_ID", key_tag=batch_id_tag, trigger_tag=run_tag))
+        out.append(twm(f"{m} summary — Batch_Start", "", HT, "Batch_Start", rgh,
+                       "OnTrigger", m, source_type="Now", ts_format="yyyy-MM-dd HH:mm:ss",
+                       operation="Upsert", key_col="Batch_ID", key_tag=batch_id_tag, trigger_tag=run_tag))
+        out.append(twm(f"{m} summary — Checked_By", "", HT, "Checked_By", rgh,
+                       "OnTrigger", m, source_type="Constant", constant="Pending",
+                       operation="Upsert", key_col="Batch_ID", key_tag=batch_id_tag, trigger_tag=run_tag))
+        out.append(twm(f"{m} summary — Approved_By", "", HT, "Approved_By", rgh,
+                       "OnTrigger", m, source_type="Constant", constant="Pending",
+                       operation="Upsert", key_col="Batch_ID", key_tag=batch_id_tag, trigger_tag=run_tag))
+        out.append(twm(f"{m} summary — Batch_End", "", HT, "Batch_End", rgh,
+                       "OnBatchEnd", m, source_type="Now", ts_format="yyyy-MM-dd HH:mm:ss",
+                       operation="Upsert", key_col="Batch_ID", key_tag=batch_id_tag, trigger_tag=end_tag))
+        # handshake: reset END_BATCH after the end-write
+        out.append(mpa(f"{m} — reset END_BATCH", HT, rgh, end_tag, "0", "Bool", 0))
+        out.append("")
+        summary[m] = (matched, miss)
+
+    os.makedirs(OUT, exist_ok=True)
+    path = os.path.join(OUT, "03_ccs_batch_mappings.sql")
+    open(path, "w").write("\n".join(out) + "\n")
+    print(f"Wrote {path}")
+    for m, (ok, ms) in summary.items():
+        print(f"  {m}: {ok}/{len(PROCESS_COLS)} process columns mapped, {ms} TODO")
+
+
+if __name__ == "__main__":
+    main()

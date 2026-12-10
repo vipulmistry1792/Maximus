@@ -1,0 +1,43 @@
+Category,Tag Name,WinCC Data Type,Scope,Default Value,Description
+Session,Is_Login,Unsigned 8-bit value (BYTE),Computer-local,0,"1 = User logged in, 0 = Logged out (Must be local per client)"
+Session,Current_group,Text tag 8-bit character set,Computer-local,'',Name of currently logged in user group (e.g. Administrator)
+Session,Group_Id,Signed 32-bit value (LONG),Computer-local,0,ID of user group from GroupPermissions table
+Session,LOGIN_TIME,Date / Time (DATETIME),Computer-local,0,Timestamp of successful login for session tracking
+Session,LAST_ACTIVITY_TIME,Date / Time (DATETIME),Computer-local,0,Timestamp of last mouse click or screen interaction
+Session,LOGOUT_TIME,Signed 32-bit value (LONG),Computer-local,15,Configured inactivity timeout duration in minutes
+Session,LOGOUT_TYPE,Signed 32-bit value (LONG),Computer-local,3,"1=Disabled, 2=Absolute Session Timeout, 3=Inactivity Timeout"
+Session,MOUSE,Binary Tag (BIT),Computer-local,0,Set to 1 on user click/interaction; reset by auto-logout monitor
+Session,LEVEL_1,Binary Tag (BIT),Computer-local,0,Active permission bit 1 for current user group
+Session,LEVEL_2,Binary Tag (BIT),Computer-local,0,Active permission bit 2 for current user group
+Session,LEVEL_3,Binary Tag (BIT),Computer-local,0,Active permission bit 3 for current user group
+Session,LEVEL_4,Binary Tag (BIT),Computer-local,0,Active permission bit 4 for current user group
+Session,T200,Signed 32-bit value (LONG),Computer-local,0,Inactivity counter accumulator (increments every cycle)
+Session,T201,Signed 32-bit value (LONG),Computer-local,0,Auxiliary watchdog timer counter
+Security Policy,Sec_MinPasswordLength,Signed 32-bit value (LONG),Project-wide,8,Minimum characters required in password (from SecuritySettings)
+Security Policy,Sec_MaxPasswordLength,Signed 32-bit value (LONG),Project-wide,32,Maximum allowable password length
+Security Policy,Sec_MinAlphaChars,Signed 32-bit value (LONG),Project-wide,1,"Minimum alphabetic letters (A-Z, a-z) required"
+Security Policy,Sec_MinNumericChars,Signed 32-bit value (LONG),Project-wide,1,Minimum numeric digits (0-9) required
+Security Policy,Sec_MinSymbolChars,Signed 32-bit value (LONG),Project-wide,1,Minimum special characters (!@#$%...) required
+Security Policy,Sec_RequireUppercase,Binary Tag (BIT),Project-wide,1,"Requires at least one uppercase letter (1=Yes, 0=No)"
+Security Policy,Sec_RequireLowercase,Binary Tag (BIT),Project-wide,1,"Requires at least one lowercase letter (1=Yes, 0=No)"
+Security Policy,Sec_PasswordExpiryDays,Signed 32-bit value (LONG),Project-wide,90,Number of days before password expires
+Security Policy,Sec_ExpiryNotificationDays,Signed 32-bit value (LONG),Project-wide,10,Days before expiry to start warning the operator upon login
+Security Policy,Sec_FailedLoginAttempts,Signed 32-bit value (LONG),Project-wide,3,Max invalid attempts before account lockout (0=Disabled)
+Security Policy,Sec_LockoutDurationMinutes,Signed 32-bit value (LONG),Project-wide,15,Auto-unlock timer in minutes (0=Manual admin unlock only)
+Security Policy,Sec_AutoLogoutMinutes,Signed 32-bit value (LONG),Project-wide,15,Default inactivity logout threshold in minutes
+Security Policy,Sec_PasswordHistoryCount,Signed 32-bit value (LONG),Project-wide,5,Count of previous passwords that cannot be reused
+Audit & Change Tracking,Description,Text tag 8-bit character set,Computer-local,'',Audit reason or operation description buffer
+Audit & Change Tracking,AskReasonFlag,Binary Tag (BIT),Computer-local,0,Flag prompting popup dialog for operator change reason
+Audit & Change Tracking,Last_value_FLOAT,Floating-point number 32-bit IEEE 754,Computer-local,0.0,Old numeric value prior to tag setpoint change
+Audit & Change Tracking,New_Value_FLOAT,Floating-point number 32-bit IEEE 754,Computer-local,0.0,New numeric value submitted by operator
+Audit & Change Tracking,Last_value_INT,Signed 32-bit value (LONG),Computer-local,0,Old integer value prior to tag setpoint change
+Audit & Change Tracking,New_Value_INT,Signed 32-bit value (LONG),Computer-local,0,New integer value submitted by operator
+Audit & Change Tracking,Last_value_STRING,Text tag 8-bit character set,Computer-local,'',Old string value prior to change
+Audit & Change Tracking,New_value_STRING,Text tag 8-bit character set,Computer-local,'',New string value submitted by operator
+Audit Trail Context,PROJECTID,Text tag 8-bit character set,Project-wide,'',WinCC Project Identifier from Audit DB
+Audit Trail Context,PROJECTNAME,Text tag 8-bit character set,Project-wide,'',WinCC Project Name
+Audit Trail Context,TIMEZONEOFFSET,Signed 32-bit value (LONG),Project-wide,0,Timezone bias offset from UTC in minutes
+Audit Trail Context,Timezone_Tot_Mint_Audit,Signed 32-bit value (LONG),Project-wide,330,Total timezone offset in minutes (e.g. 330 for IST +5:30)
+Audit Trail Context,WINDOWSUSER,Text tag 8-bit character set,Computer-local,'',Windows operating system logged-in username
+Audit Trail Context,COMPUTERNAME,Text tag 8-bit character set,Computer-local,'',Physical machine or terminal name
+Audit Trail Context,OPERATOR_NAME,Text tag 8-bit character set,Computer-local,'',Current WinCC operator name (@CurrentUser copy)

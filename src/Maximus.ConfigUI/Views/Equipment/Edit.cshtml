@@ -1,0 +1,103 @@
+@model EquipmentProfile
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Add Equipment Profile" : $"Edit {Model.EquipmentCode}";
+    var categories = ViewBag.Categories as string[] ?? Array.Empty<string>();
+    var sites = ViewBag.Sites as List<SiteConfiguration> ?? new();
+    var templates = ViewBag.Templates as List<string> ?? new();
+}
+
+<h1>@ViewData["Title"]</h1>
+<p class="lead">Configure equipment identity, category archetype, assigned site, and default reporting template.</p>
+
+<form asp-action="Save" method="post" class="card">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="CreatedAtUtc" />
+    <input type="hidden" asp-for="CreatedBy" />
+
+    <div class="row3">
+        <div>
+            <label asp-for="EquipmentCode">Equipment Code</label>
+            <input asp-for="EquipmentCode" placeholder="e.g. CCS720, TP-2000, FBD-01" required />
+            <div class="hint">Must match the PLC / DeviceMaster identifier.</div>
+        </div>
+        <div>
+            <label asp-for="Name">Equipment Name</label>
+            <input asp-for="Name" placeholder="e.g. CCS720 Roller Compactor" required />
+        </div>
+        <div>
+            <label asp-for="Category">Pharma Archetype Category</label>
+            <select asp-for="Category">
+                @foreach (var c in categories)
+                {
+                    <option value="@c" selected="@(Model.Category == c)">@c</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    <div class="row3">
+        <div>
+            <label asp-for="Model">Machine Model</label>
+            <input asp-for="Model" placeholder="e.g. CCS720, CP-45, GPCG-30" />
+        </div>
+        <div>
+            <label asp-for="SerialNumber">Serial Number</label>
+            <input asp-for="SerialNumber" placeholder="e.g. CCS720-0101" />
+        </div>
+        <div>
+            <label asp-for="AssetId">Plant Asset Tag (Equip ID)</label>
+            <input asp-for="AssetId" placeholder="e.g. GMB/MF/320" />
+        </div>
+    </div>
+
+    <div class="row3">
+        <div>
+            <label asp-for="SiteConfigurationId">Assigned Site / Plant</label>
+            <select asp-for="SiteConfigurationId">
+                <option value="">— select plant site —</option>
+                @foreach (var s in sites)
+                {
+                    <option value="@s.Id" selected="@(Model.SiteConfigurationId == s.Id)">@s.SiteName (@s.SiteCode)</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label asp-for="DefaultTemplateKey">Default Report Template</label>
+            <input asp-for="DefaultTemplateKey" list="templateList" placeholder="e.g. CCS-STANDARD, TP-STANDARD" />
+            <datalist id="templateList">
+                @foreach (var t in templates)
+                {
+                    <option value="@t" />
+                }
+            </datalist>
+            <div class="hint">Template applied when generating batch reports.</div>
+        </div>
+        <div>
+            <label asp-for="IsActive">Status</label>
+            <select asp-for="IsActive">
+                <option value="true" selected="@Model.IsActive">Active</option>
+                <option value="false" selected="@(!Model.IsActive)">Inactive</option>
+            </select>
+        </div>
+    </div>
+
+    <h2>SQL Storage Mapping (Hybrid Wide-Table)</h2>
+    <div class="row2">
+        <div>
+            <label asp-for="ProcessLogTableName">Periodic Process Telemetry Table</label>
+            <input asp-for="ProcessLogTableName" placeholder="e.g. DataLog, DataLog_TabletPress" />
+            <div class="hint">SQL table storing interval snapshots. Auto-extended by TargetTableProvisioner.</div>
+        </div>
+        <div>
+            <label asp-for="BatchSummaryTableName">Batch Summary Header Table</label>
+            <input asp-for="BatchSummaryTableName" placeholder="e.g. Batch_Summary" />
+            <div class="hint">SQL table storing batch headers and sign-off status.</div>
+        </div>
+    </div>
+
+    <div class="form-actions" style="margin-top: 1.5rem;">
+        <button type="submit" class="btn btn-primary">Save Equipment Profile</button>
+        <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+    </div>
+</form>

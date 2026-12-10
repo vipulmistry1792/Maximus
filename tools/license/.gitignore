@@ -1,0 +1,2 @@
+# NEVER commit the issuer private key
+keys/ccs_license_private.pem

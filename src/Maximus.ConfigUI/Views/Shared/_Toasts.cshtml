@@ -1,0 +1,6 @@
+@using Maximus.ConfigUI.Services
+@{
+    // Serialise any server-queued notifications so toasts.js can render them on load.
+    var toastJson = ToastExtensions.RenderJson(TempData);
+}
+<script id="toast-data" type="application/json">@Html.Raw(toastJson)</script>

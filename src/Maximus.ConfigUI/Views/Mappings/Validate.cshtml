@@ -1,0 +1,59 @@
+@model List<(string Group, MappingValidator.Finding Finding)>
+@{
+    ViewData["Title"] = "Mapping Health";
+    int errors = ViewBag.Errors ?? 0;
+    int warnings = ViewBag.WarningCount ?? 0;
+}
+<div class="actions">
+    <div>
+        <h1>Mapping Health</h1>
+@*         <p class="lead">
+            Problems that only exist <em>between</em> mappings — non-discriminating duplicate keys,
+            row groups whose members disagree, columns written twice. Run this after any bulk edit
+            and before a batch trial.
+        </p> *@
+        <p class="lead">
+            Configuration problems that can cause incorrect, duplicate, or missing writes —
+            including conflicts between mappings, invalid row groups, duplicate target columns,
+            idempotency keys, and invalid trigger or interval-gate configuration.
+        </p>
+    </div>
+    <a class="btn" asp-action="Index">Back to mappings</a>
+</div>
+
+@if (errors == 0 && warnings == 0)
+{
+    <div class="alert alert-success">
+        No cross-mapping problems found across every enabled row group.
+    </div>
+}
+else
+{
+    <div class="alert @(errors > 0 ? "alert-danger" : "alert-warning")">
+        <strong>@errors error(s)</strong> and <strong>@warnings warning(s)</strong>.
+        An <strong>error</strong> means a batch record can be silently lost, duplicated or written
+        with the wrong value. Fix every error before the next production batch.
+    </div>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th style="width:1%">Severity</th>
+                <th style="width:22%">Row group</th>
+                <th style="width:12%">Field</th>
+                <th>Finding</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var r in Model.OrderByDescending(x => x.Finding.IsError).ThenBy(x => x.Group))
+        {
+            <tr class="@(r.Finding.IsError ? "table-danger" : "table-warning")">
+                <td><span class="badge @(r.Finding.IsError ? "bg-danger" : "bg-warning")">@(r.Finding.IsError ? "ERROR" : "WARN")</span></td>
+                <td><code>@r.Group</code></td>
+                <td><code>@r.Finding.Field</code></td>
+                <td>@r.Finding.Message</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}

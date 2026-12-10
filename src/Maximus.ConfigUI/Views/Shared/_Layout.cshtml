@@ -1,0 +1,294 @@
+@inject Maximus.Licensing.ILicenseService LicService
+@inject Microsoft.Extensions.Options.IOptions<Maximus.Configuration.CcsOptions> CcsOptions
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    var licResult = LicService.Current;
+    var dbProvider = string.IsNullOrWhiteSpace(CcsOptions.Value.Database.Provider)
+        ? "SqlServer"
+        : CcsOptions.Value.Database.Provider;
+    string dbCatalog = "";
+    try
+    {
+        var csb = new System.Data.Common.DbConnectionStringBuilder { ConnectionString = CcsOptions.Value.Database.ConnectionString };
+        foreach (var k in new[] { "Initial Catalog", "Database", "Service Name", "Data Source" })
+        {
+            if (csb.TryGetValue(k, out var v) && !string.IsNullOrWhiteSpace(v?.ToString()))
+            {
+                dbCatalog = v.ToString()!;
+                break;
+            }
+        }
+    }
+    catch { }
+
+    var activeCtrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var activeAct = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    bool isAuthPage = string.Equals(activeCtrl, "Account", StringComparison.OrdinalIgnoreCase);
+    bool isLicensingPage = string.Equals(activeCtrl, "Licensing", StringComparison.OrdinalIgnoreCase);
+    bool isReadOnlyUnlicensed = !licResult.IsValid && !isAuthPage && !isLicensingPage;
+
+    string NavCls(string ctrl, string? act = null)
+    {
+        if (!string.Equals(ctrl, activeCtrl, StringComparison.OrdinalIgnoreCase)) return "";
+        if (act != null && !string.Equals(act, activeAct, StringComparison.OrdinalIgnoreCase)) return "";
+        return "active";
+    }
+    string NavCtrlOnly(string ctrl) => string.Equals(ctrl, activeCtrl, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="ccs-csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken" />
+    <title>@ViewData["Title"] · Maximus</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/toasts.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/searchable-select.css" asp-append-version="true" />
+</head>
+<body class="@(isReadOnlyUnlicensed ? "read-only-unlicensed" : "")">
+@if (isAuthPage)
+{
+    <div class="auth-shell">
+        <div style="text-align:center;margin-bottom:8px;">
+            <span class="brand-mark" style="width:46px;height:46px;font-size:18px;border-radius:12px;">M</span>
+            <div style="font-weight:800;font-size:21px;letter-spacing:-0.02em;margin-top:8px;color:var(--navy);">Maximus</div>
+            <div style="font-size:13px;color:var(--muted);">Accelerating smart business decisions</div>
+        </div>
+        @RenderBody()
+        <footer style="max-width:520px;border-top:none;justify-content:center;text-align:center;">
+            <span>Maximus · 21 CFR Part 11 · @dbProvider</span>
+        </footer>
+    </div>
+}
+else
+{
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleMobileSidebar(false)"></div>
+    <div class="app-shell">
+        <aside id="appSidebar" class="sidebar" aria-label="Primary Navigation">
+            <div class="sidebar-header">
+                <a asp-controller="Home" asp-action="Index" class="brand-link">
+                    <span class="brand-mark">M</span>
+                    <span class="brand-text">
+                        <span class="logo">Maximus</span>
+                        <span class="sub">Accelerating smart business decisions</span>
+                    </span>
+                </a>
+                <button type="button" class="sidebar-collapse-btn" onclick="toggleSidebarCollapse()" title="Collapse / expand sidebar" aria-label="Collapse sidebar">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-section-label">Monitor</div>
+                <a asp-controller="Home" asp-action="Index" class="nav-link @NavCtrlOnly("Home")" title="Dashboard">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                    <span class="nav-link-text">Dashboard</span>
+                </a>
+                <a asp-controller="LiveMonitor" asp-action="Index" class="nav-link @NavCtrlOnly("LiveMonitor")" title="Live Monitor">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                    <span class="nav-link-text">Live Monitor</span>
+                </a>
+                <a asp-controller="Alarms" asp-action="Active" class="nav-link @NavCls("Alarms", "Active")" title="Active Alarms">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <span class="nav-link-text">Active Alarms</span>
+                </a>
+
+                <div class="nav-section-label">Acquire &amp; Map</div>
+                <a asp-controller="Servers" asp-action="Index" class="nav-link @NavCtrlOnly("Servers")" title="Protocol & Servers">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/></svg>
+                    <span class="nav-link-text">Protocol &amp; Servers</span>
+                </a>
+                <a asp-controller="Tags" asp-action="Index" class="nav-link @(string.Equals(activeCtrl,"Tags",StringComparison.OrdinalIgnoreCase) && !string.Equals(activeAct,"ImportWinCc",StringComparison.OrdinalIgnoreCase) ? "active" : "")" title="Tags">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/></svg>
+                    <span class="nav-link-text">Tags</span>
+                </a>
+                <a asp-controller="Tags" asp-action="ImportWinCc" class="nav-link @NavCls("Tags", "ImportWinCc")" title="Import WinCC Tags">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    <span class="nav-link-text">WinCC Import</span>
+                </a>
+                <a asp-controller="Alarms" asp-action="Index" class="nav-link @(string.Equals(activeCtrl,"Alarms",StringComparison.OrdinalIgnoreCase) && !string.Equals(activeAct,"Active",StringComparison.OrdinalIgnoreCase) ? "active" : "")" title="Alarm Definitions">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                    <span class="nav-link-text">Alarm Rules</span>
+                </a>
+                <a asp-controller="Mappings" asp-action="Index" class="nav-link @(string.Equals(activeCtrl,"Mappings",StringComparison.OrdinalIgnoreCase) && !string.Equals(activeAct,"Batch",StringComparison.OrdinalIgnoreCase) ? "active" : "")" title="Data Mapping">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                    <span class="nav-link-text">Data Mapping</span>
+                </a>
+                <a asp-controller="Mappings" asp-action="Batch" class="nav-link @NavCls("Mappings", "Batch")" title="Batch Mapping Workbench">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+                    <span class="nav-link-text">Batch Mapper</span>
+                </a>
+                <a asp-controller="MappingPostActions" asp-action="Index" class="nav-link @NavCtrlOnly("MappingPostActions")" title="Post-Actions">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                    <span class="nav-link-text">Post-Actions</span>
+                </a>
+                <a asp-controller="WriteFailures" asp-action="Index" class="nav-link @NavCtrlOnly("WriteFailures")" title="Write Failures">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="10.29 3.86 1.82 18 2 20 22 20 22.18 18 13.71 3.86 10.29 3.86"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    <span class="nav-link-text">Write Failures</span>
+                </a>
+                <a asp-controller="Logging" asp-action="Index" class="nav-link @NavCtrlOnly("Logging")" title="Data Logging">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    <span class="nav-link-text">Data Logging</span>
+                </a>
+
+                <div class="nav-section-label">Operations</div>
+                @if (CcsOptions.Value.Service.EnableEnergyManagement)
+                {
+                    <a asp-controller="Energy" asp-action="Index" class="nav-link @(string.Equals(activeCtrl,"Energy",StringComparison.OrdinalIgnoreCase) && !string.Equals(activeAct,"Analytics",StringComparison.OrdinalIgnoreCase) ? "active" : "")" title="Energy EMS">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                        <span class="nav-link-text">Energy EMS</span>
+                    </a>
+                    <a asp-controller="Energy" asp-action="Analytics" class="nav-link @NavCls("Energy", "Analytics")" title="Energy Analytics">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                        <span class="nav-link-text">Energy Analytics</span>
+                    </a>
+                }
+                <a asp-controller="Equipment" asp-action="Index" class="nav-link @NavCtrlOnly("Equipment")" title="Equipment & Sites">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/></svg>
+                    <span class="nav-link-text">Equipment &amp; Sites</span>
+                </a>
+                <a asp-controller="Templates" asp-action="Index" class="nav-link @NavCtrlOnly("Templates")" title="Report Templates">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <span class="nav-link-text">Report Templates</span>
+                </a>
+                <a asp-controller="Reporting" asp-action="Index" class="nav-link @NavCtrlOnly("Reporting")" title="Reporting">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+                    <span class="nav-link-text">Reporting</span>
+                </a>
+
+                <div class="nav-section-label">System</div>
+                <a asp-controller="Snapshot" asp-action="Index" class="nav-link @NavCtrlOnly("Snapshot")" title="Configuration Snapshot">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span class="nav-link-text">Snapshot</span>
+                </a>
+                <a asp-controller="Licensing" asp-action="Index" class="nav-link @NavCtrlOnly("Licensing")" title="Licensing">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <span class="nav-link-text">Licensing</span>
+                </a>
+            </nav>
+        </aside>
+
+        <div class="main-shell">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button type="button" class="nav-toggle" onclick="toggleMobileSidebar(true)" aria-label="Open menu">&#9776; Menu</button>
+                    <div class="topbar-crumb">
+                        <span>Maximus</span>
+                        <span>/</span>
+                        <strong>@ViewData["Title"]</strong>
+                    </div>
+                </div>
+                <div class="header-status">
+                    <span class="status-pill" title="Database Provider: @dbProvider">
+                        <span class="dot on"></span> @dbProvider: @(string.IsNullOrEmpty(dbCatalog) ? "Connected" : dbCatalog)
+                    </span>
+                    <a asp-controller="Licensing" asp-action="Index" class="status-pill" title="License Status">
+                        @if (licResult.IsValid)
+                        {
+                            <span class="dot on"></span><span>License: Active</span>
+                        }
+                        else if (licResult.License?.Edition == "Unenforced")
+                        {
+                            <span class="dot dev"></span><span>License: Dev Mode</span>
+                        }
+                        else
+                        {
+                            <span class="dot err"></span><span>License: @licResult.Status</span>
+                        }
+                    </a>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <span class="status-pill" title="Signed-in user">@User.Identity.Name (@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value)</span>
+                        <form asp-controller="Account" asp-action="Logout" method="post" style="display:inline; margin:0;">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="status-pill signout">Sign Out</button>
+                        </form>
+                    }
+                </div>
+            </header>
+
+            <main>
+                @if (!licResult.IsValid && !isAuthPage)
+                {
+                    <div class="alert warn" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;background:#fffbeb;color:#92400e;border:1px solid #fde68a;">
+                        <div>
+                            <strong>View-Only Mode (License @licResult.Status):</strong>
+                            Creating, editing, deleting, or importing configuration is disabled until a valid license is activated.
+                        </div>
+                        @if (!isLicensingPage)
+                        {
+                            <a asp-controller="Licensing" asp-action="Index" class="btn btn-primary btn-sm">Activate License &rarr;</a>
+                        }
+                    </div>
+                }
+                @if (TempData["ok"] is string ok)
+                {
+                    <div class="alert ok">@ok</div>
+                }
+                @if (TempData["err"] is string err)
+                {
+                    <div class="alert err">@err</div>
+                }
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="alert err">
+                        <ul>
+                            @foreach (var e in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                            {
+                                <li>@e.ErrorMessage</li>
+                            }
+                        </ul>
+                    </div>
+                }
+                @RenderBody()
+            </main>
+
+            <footer>
+                <span><strong>Maximus</strong> — Accelerating smart business decisions · configuration changes hot-reload automatically.</span>
+                <span>Database: <strong>@dbProvider</strong></span>
+            </footer>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('ccs_sidebar_mini') === '1') {
+                    document.getElementById('appSidebar')?.classList.add('collapsed');
+                }
+            } catch { }
+        })();
+        function toggleSidebarCollapse() {
+            const el = document.getElementById('appSidebar');
+            if (!el) return;
+            const mini = el.classList.toggle('collapsed');
+            try { localStorage.setItem('ccs_sidebar_mini', mini ? '1' : '0'); } catch { }
+        }
+        function toggleMobileSidebar(open) {
+            const sb = document.getElementById('appSidebar');
+            const bd = document.getElementById('sidebarBackdrop');
+            if (!sb || !bd) return;
+            sb.classList.toggle('open', open);
+            bd.classList.toggle('open', open);
+        }
+        @if (isReadOnlyUnlicensed)
+        {
+            <text>
+            document.addEventListener('DOMContentLoaded', function () {
+                const msg = 'View-only mode: activate a valid license on the Licensing page to make changes.';
+                document.querySelectorAll('main form[method="post"] button[type="submit"], main form[method="post"] input[type="submit"], #btnSaveBatch, #btnCommitWinCc, #btnSaveBulkProvision').forEach(function (el) {
+                    el.disabled = true;
+                    el.title = msg;
+                });
+            });
+            </text>
+        }
+    </script>
+}
+<partial name="_Toasts" />
+<script src="~/js/toasts.js"></script>
+<script src="~/js/searchable-select.js"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

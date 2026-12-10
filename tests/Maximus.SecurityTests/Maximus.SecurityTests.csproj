@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="FluentAssertions" Version="6.12.1" />
+    <PackageReference Include="Moq" Version="4.20.70" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Maximus.Core\Maximus.Core.csproj" />
+    <ProjectReference Include="..\..\src\Maximus.Configuration\Maximus.Configuration.csproj" />
+    <ProjectReference Include="..\..\src\Maximus.Application\Maximus.Application.csproj" />
+    <ProjectReference Include="..\..\src\Maximus.Infrastructure\Maximus.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Maximus.Infrastructure.Opc\Maximus.Infrastructure.Opc.csproj" />
+    <ProjectReference Include="..\..\src\Maximus.Infrastructure.Csv\Maximus.Infrastructure.Csv.csproj" />
+    <ProjectReference Include="..\..\src\Maximus.Infrastructure.Logging\Maximus.Infrastructure.Logging.csproj" />
+    <ProjectReference Include="..\..\src\Maximus.Licensing\Maximus.Licensing.csproj" />
+    <ProjectReference Include="..\..\src\Maximus.ConfigUI\Maximus.ConfigUI.csproj" />
+    <ProjectReference Include="..\..\src\Maximus.Auth.Core\Maximus.Auth.Core.csproj" />
+    <ProjectReference Include="..\..\src\Maximus.Auth.Infrastructure\Maximus.Auth.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Maximus.Services\Maximus.Services.csproj" />
+  </ItemGroup>
+</Project>

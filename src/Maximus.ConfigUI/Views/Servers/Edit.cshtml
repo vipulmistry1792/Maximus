@@ -1,0 +1,353 @@
+@model ServerConfiguration
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Add server" : "Edit server";
+    var protocols = ViewBag.Protocols as string[] ?? Array.Empty<string>();
+}
+<h1>@ViewData["Title"]</h1>
+<p class="lead">The protocol you pick here decides which driver the service loads. Endpoint format changes per protocol.</p>
+
+<form asp-action="Save" method="post" class="card">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="CreatedAtUtc" />
+    <input type="hidden" asp-for="CreatedBy" />
+
+    <div class="row">
+        <div>
+            <label asp-for="ServerId">Server Id</label>
+            <input asp-for="ServerId" />
+            <div class="hint">Business key, e.g. CCS-LINE-1</div>
+        </div>
+        <div>
+            <label asp-for="Name">Name</label>
+            <input asp-for="Name" />
+        </div>
+    </div>
+
+    <div class="row">
+        <div>
+            <label asp-for="Protocol">Protocol</label>
+            <select asp-for="Protocol" id="protocol">
+                @foreach (var p in protocols)
+                {
+                    <option value="@p" selected="@(Model.Protocol == p)">@p</option>
+                }
+            </select>
+            <div class="hint" id="protohint"></div>
+        </div>
+        <div>
+            <label asp-for="EndpointUrl">Endpoint</label>
+            <div style="display:flex; gap:8px;">
+                <input asp-for="EndpointUrl" id="endpoint" style="flex:1;" />
+                <button type="button" class="btn btn-secondary" id="btnUseSampleEndpoint" title="Fill an example endpoint for the selected protocol">Fill Example</button>
+            </div>
+            <div class="hint" id="endpointhint">Leave empty for Simulation.</div>
+        </div>
+    </div>
+
+    <div id="quickEndpointBox" style="display:none; margin: 10px 0 20px 0; padding: 14px; background: #f8fafc; border: 1px solid var(--line); border-radius: 8px;">
+        <div style="font-weight:600; margin-bottom:8px;">⚡ Visual Endpoint Builder (<span id="qbProtoLabel">Protocol</span>)</div>
+        <div class="row4">
+            <div>
+                <label id="qbHostLabel">Host / IP Address</label>
+                <input type="text" id="qbHost" placeholder="192.168.1.50" />
+            </div>
+            <div id="qbPortWrap">
+                <label>Port</label>
+                <input type="number" id="qbPort" placeholder="502" />
+            </div>
+            <div>
+                <label>Backup Host (optional failover)</label>
+                <input type="text" id="qbBackup" placeholder="192.168.1.51" />
+            </div>
+            <div id="qbParamWrap">
+                <label id="qbParamLabel">Unit ID / Slot</label>
+                <input type="text" id="qbParam" placeholder="1" />
+            </div>
+        </div>
+        <div style="margin-top:10px; display:flex; gap:8px; align-items:center;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnApplyQuickEndpoint">Apply to Endpoint URL</button>
+            <span class="hint" style="margin:0;">Builds a valid formatted endpoint string automatically.</span>
+        </div>
+    </div>
+
+    <div id="s7RedundantBox" style="display:none; margin: 10px 0 20px 0; padding: 14px; background: rgba(79, 195, 247, 0.05); border: 1px solid rgba(79, 195, 247, 0.2); border-radius: 6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <div style="font-weight:600; color:#0288d1; font-size:1.05rem;">🔄 Redundant PLC CPU Configuration (S7-400H / S7-1500R/H Failover)</div>
+            <label style="margin:0; font-weight:600; color:#38bdf8; display:flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="chkRedundancyToggle" style="width:18px; height:18px; cursor:pointer;" /> 
+                <span>Enable Redundancy</span>
+            </label>
+        </div>
+        <p class="hint" style="margin-top:0; margin-bottom:12px;">Toggle Redundancy to enable or disable automatic standby backup CPU failover.</p>
+        <div class="row">
+            <div>
+                <label>Primary CPU Host / IP</label>
+                <input type="text" id="primaryHost" placeholder="192.168.0.10" />
+                <div class="hint" style="margin-top:4px;">
+                    Rack: <input type="number" id="primaryRack" value="0" style="width:65px; display:inline-block; padding:4px;" />
+                    &nbsp; Slot: <input type="number" id="primarySlot" value="1" style="width:65px; display:inline-block; padding:4px;" />
+                </div>
+            </div>
+            <div id="standbyCpuCol" style="opacity:0.4; transition:opacity 0.2s;">
+                <label>Standby Backup CPU Host / IP</label>
+                <input type="text" id="backupHost" placeholder="192.168.0.20" disabled />
+                <div class="hint" style="margin-top:4px;">
+                    Backup Rack: <input type="number" id="backupRack" value="0" style="width:65px; display:inline-block; padding:4px;" disabled />
+                    &nbsp; Backup Slot: <input type="number" id="backupSlot" value="2" style="width:65px; display:inline-block; padding:4px;" disabled />
+                </div>
+            </div>
+        </div>
+        <div style="margin-top:12px; display:flex; align-items:center; justify-content:space-between;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnSyncS7Endpoint">Update Endpoint URL from CPU Builder</button>
+            <span id="redundancyStatusBadge" class="badge" style="background:#475569; color:#fff; font-size:0.8rem; padding:4px 10px;">Redundancy: Disabled</span>
+        </div>
+    </div>
+
+    <div class="row3">
+        <div>
+            <label asp-for="PollIntervalMs">Poll interval (ms)</label>
+            <input asp-for="PollIntervalMs" type="number" />
+        </div>
+        <div>
+            <label asp-for="ReconnectDelayMs">Reconnect delay (ms)</label>
+            <input asp-for="ReconnectDelayMs" type="number" />
+        </div>
+        <div>
+            <label>Options</label>
+            <label style="font-weight:400"><input asp-for="UseSecurity" type="checkbox" /> Use security (OPC UA certs / MQTT TLS)</label>
+            <label style="font-weight:400"><input asp-for="Enabled" type="checkbox" /> Enabled</label>
+            <label style="font-weight:600; color:#0284c7; margin-top:4px; display:block;"><input id="chkRedundancyOption" type="checkbox" /> Redundancy Enabled</label>
+        </div>
+    </div>
+
+    <div class="row">
+        <div>
+            <label asp-for="Username">Username (optional)</label>
+            <input asp-for="Username" />
+        </div>
+        <div>
+            <label asp-for="Password">Password (optional)</label>
+            <input asp-for="Password" type="password" />
+        </div>
+    </div>
+
+    <label asp-for="Description">Description</label>
+    <input asp-for="Description" />
+
+    <div style="margin-top:20px">
+        <button class="btn btn-primary" type="submit">Save</button>
+        <a class="btn btn-secondary" asp-action="Index">Cancel</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+    const hints = {
+      Simulation: ["No endpoint needed — values are generated in-process.", "(leave empty)"],
+      Ua:         ["OPC UA via the OPC Foundation stack. Works with the S7-1200/1500 built-in UA server.", "opc.tcp://plc-01.plant.local:4840"],
+      Da:         ["Classic COM OPC DA. Windows only; needs OPC Core Components + DCOM configured.", "Matrikon.OPC.Simulation.1"],
+      S7:         ["Native Siemens S7 over ISO-on-TCP with optional Redundant Backup CPU failover.", "s7://192.168.0.10?rack=0&slot=1&backupHost=192.168.0.20&backupRack=0&backupSlot=2"],
+      ModbusTcp:  ["Enterprise Modbus TCP (port 502): contiguous block coalescing, primary/backup failover (, or ?backupHost=), retries, and ABCD/CDAB swaps.", "modbustcp://192.168.1.50:502,192.168.1.51:502?unitId=1&wordOrder=CDAB&maxGap=8"],
+      ModbusRtu:  ["Enterprise Modbus RTU (COM serial with t3.5 guard or RS-485 TCP gateway with failover + CRC retries).", "modbusrtu://COM3?baud=9600&parity=None&dataBits=8&stopBits=1&unitId=1&retries=2"],
+      EtherNetIp: ["Enterprise EtherNet/IP (CIP 44818): MultipleServicePacket batching, multi-hop ?path=1,0, bit-of-DINT (Tag.3), & failover.", "eip://192.168.1.20:44818?slot=0&backupHost=192.168.1.21"],
+      Mqtt:       ["Enterprise MQTT v3.1.1 (TCP 1883 / TLS 8883): auto-reconnect/resubscribe, LWT, QoS 1 acks, JSON write & broker failover.", "mqtt://192.168.1.60:1883,192.168.1.61:1883?clientId=CCS_LINE1&lwtTopic=ccs/status&lwtPayload=offline"],
+      Bacnet:     ["Enterprise BACnet/IP (UDP 47808): ReadPropertyMultiple batching, BBMD (?bbmd=true&ttl=120), MS/TP (?dnet=10&dadr=5) & failover.", "bacnet://192.168.1.30:47808?batchSize=12"]
+    };
+
+    function parseCurrentS7Endpoint() {
+      const ep = document.getElementById('endpoint').value.trim();
+      if (!ep.toLowerCase().startsWith('s7://')) return;
+      const clean = ep.replace(/^s7:\/\//i, '');
+      const qi = clean.indexOf('?');
+      let host = qi >= 0 ? clean.substring(0, qi) : clean;
+      let rack = 0, slot = 1, backupHost = '', backupRack = 0, backupSlot = 2;
+
+      if (host.includes(',')) {
+        const parts = host.split(',');
+        host = parts[0].trim();
+        backupHost = parts[1].trim();
+      }
+
+      if (qi >= 0) {
+        const query = clean.substring(qi + 1);
+        const pairs = query.split('&');
+        for (const kv of pairs) {
+          const [k, v] = kv.split('=');
+          if (!k || !v) continue;
+          const key = k.trim().toLowerCase();
+          const val = v.trim();
+          if (key === 'rack') rack = parseInt(val) || 0;
+          else if (key === 'slot') slot = parseInt(val) || 1;
+          else if (key === 'backuphost' || key === 'backup' || key === 'standbyhost') backupHost = val;
+          else if (key === 'backuprack') backupRack = parseInt(val) || 0;
+          else if (key === 'backupslot') backupSlot = parseInt(val) || 2;
+        }
+      }
+
+      document.getElementById('primaryHost').value = host;
+      document.getElementById('primaryRack').value = rack;
+      document.getElementById('primarySlot').value = slot;
+      document.getElementById('backupHost').value = backupHost;
+      document.getElementById('backupRack').value = backupRack;
+      document.getElementById('backupSlot').value = backupSlot;
+
+      const hasRedundancy = Boolean(backupHost);
+      setRedundancyState(hasRedundancy);
+    }
+
+    function setRedundancyState(enabled) {
+      document.getElementById('chkRedundancyToggle').checked = enabled;
+      document.getElementById('chkRedundancyOption').checked = enabled;
+
+      const col = document.getElementById('standbyCpuCol');
+      const bHost = document.getElementById('backupHost');
+      const bRack = document.getElementById('backupRack');
+      const bSlot = document.getElementById('backupSlot');
+      const badge = document.getElementById('redundancyStatusBadge');
+
+      if (enabled) {
+        col.style.opacity = '1';
+        col.style.pointerEvents = 'auto';
+        bHost.disabled = false;
+        bRack.disabled = false;
+        bSlot.disabled = false;
+        badge.textContent = 'Redundancy: Enabled';
+        badge.style.background = '#2e7d32';
+      } else {
+        col.style.opacity = '0.4';
+        col.style.pointerEvents = 'none';
+        bHost.disabled = true;
+        bRack.disabled = true;
+        bSlot.disabled = true;
+        badge.textContent = 'Redundancy: Disabled';
+        badge.style.background = '#475569';
+      }
+      buildS7Endpoint();
+    }
+
+    function buildS7Endpoint() {
+      const host = document.getElementById('primaryHost').value.trim();
+      if (!host) return;
+      const rack = document.getElementById('primaryRack').value || 0;
+      const slot = document.getElementById('primarySlot').value || 1;
+      const isRedundant = document.getElementById('chkRedundancyToggle').checked;
+      const bHost = isRedundant ? document.getElementById('backupHost').value.trim() : '';
+      const bRack = document.getElementById('backupRack').value || 0;
+      const bSlot = document.getElementById('backupSlot').value || 2;
+
+      let ep = `s7://${host}?rack=${rack}&slot=${slot}`;
+      if (isRedundant && bHost) {
+        ep += `&backupHost=${bHost}&backupRack=${bRack}&backupSlot=${bSlot}`;
+      }
+      document.getElementById('endpoint').value = ep;
+    }
+
+    function upd() {
+      const p = document.getElementById('protocol').value;
+      const h = hints[p] || ["",""];
+      document.getElementById('protohint').textContent = h[0];
+      document.getElementById('endpointhint').textContent = "Example: " + h[1];
+      document.getElementById('endpoint').placeholder = h[1];
+
+      const s7Box = document.getElementById('s7RedundantBox');
+      const optRedundancy = document.getElementById('chkRedundancyOption');
+      const quickBox = document.getElementById('quickEndpointBox');
+      if (p === 'S7') {
+        s7Box.style.display = 'block';
+        optRedundancy.parentElement.style.display = 'block';
+        quickBox.style.display = 'none';
+        parseCurrentS7Endpoint();
+      } else if (p === 'Simulation' || p === 'Da') {
+        s7Box.style.display = 'none';
+        optRedundancy.parentElement.style.display = 'none';
+        quickBox.style.display = 'none';
+      } else {
+        s7Box.style.display = 'none';
+        optRedundancy.parentElement.style.display = 'none';
+        quickBox.style.display = 'block';
+        configureQuickBuilder(p);
+      }
+    }
+
+    function configureQuickBuilder(p) {
+      const defaults = {
+        Ua:         { label: 'OPC UA',      hostLabel: 'PLC / Server IP', hostPh: '192.168.1.10', port: '4840', paramLabel: 'Extra (optional)',  paramVal: '' },
+        ModbusTcp:  { label: 'Modbus TCP',  hostLabel: 'PLC Host / IP',   hostPh: '192.168.1.50', port: '502',  paramLabel: 'Unit ID (Slave)',   paramVal: '1' },
+        ModbusRtu:  { label: 'Modbus RTU',  hostLabel: 'COM Port / Gateway IP', hostPh: 'COM3',   port: '9600', paramLabel: 'Unit ID',           paramVal: '1' },
+        EtherNetIp: { label: 'EtherNet/IP', hostLabel: 'PLC Host / IP',   hostPh: '192.168.1.20', port: '44818',paramLabel: 'Backplane Slot',    paramVal: '0' },
+        Mqtt:       { label: 'MQTT Broker', hostLabel: 'Broker Host / IP',hostPh: '192.168.1.60', port: '1883', paramLabel: 'Client ID',         paramVal: 'CCS_CLIENT_1' },
+        Bacnet:     { label: 'BACnet/IP',   hostLabel: 'Controller IP',   hostPh: '192.168.1.30', port: '47808',paramLabel: 'Batch Size (1-40)', paramVal: '12' }
+      };
+      const cfg = defaults[p];
+      if (!cfg) return;
+      document.getElementById('qbProtoLabel').textContent = cfg.label;
+      document.getElementById('qbHostLabel').textContent = cfg.hostLabel;
+      document.getElementById('qbHost').placeholder = cfg.hostPh;
+      document.getElementById('qbPort').value = cfg.port;
+      document.getElementById('qbPort').previousElementSibling.textContent = (p === 'ModbusRtu') ? 'Baud (COM) / TCP Port' : 'Port';
+      document.getElementById('qbParamLabel').textContent = cfg.paramLabel;
+      document.getElementById('qbParam').value = cfg.paramVal;
+    }
+
+    document.getElementById('btnUseSampleEndpoint').addEventListener('click', function () {
+      const p = document.getElementById('protocol').value;
+      const h = hints[p];
+      if (!h) return;
+      document.getElementById('endpoint').value = p === 'Simulation' ? '' : h[1];
+      if (p === 'S7') parseCurrentS7Endpoint();
+    });
+
+    document.getElementById('btnApplyQuickEndpoint').addEventListener('click', function () {
+      const p = document.getElementById('protocol').value;
+      const host = document.getElementById('qbHost').value.trim();
+      const port = document.getElementById('qbPort').value.trim();
+      const backup = document.getElementById('qbBackup').value.trim();
+      const param = document.getElementById('qbParam').value.trim();
+      if (!host) { alert('Please enter a Host / IP or COM port.'); return; }
+
+      let url = '';
+      if (p === 'Ua') {
+        url = `opc.tcp://${host}:${port || 4840}` + (backup ? `,opc.tcp://${backup}:${port || 4840}` : '');
+      } else if (p === 'ModbusTcp') {
+        const targets = backup ? `${host}:${port || 502},${backup}:${port || 502}` : `${host}:${port || 502}`;
+        url = `modbustcp://${targets}?unitId=${param || 1}&wordOrder=CDAB&maxGap=8`;
+      } else if (p === 'ModbusRtu') {
+        if (/^COM\d+/i.test(host)) {
+          url = `modbusrtu://${host.toUpperCase()}?baud=${port || 9600}&parity=None&dataBits=8&stopBits=1&unitId=${param || 1}&retries=2`;
+        } else {
+          url = `modbusrtu://tcp://${host}:${port || 4001}?unitId=${param || 1}&retries=2`;
+        }
+      } else if (p === 'EtherNetIp') {
+        url = `eip://${host}:${port || 44818}?slot=${param || 0}` + (backup ? `&backupHost=${backup}` : '');
+      } else if (p === 'Mqtt') {
+        const useSec = document.getElementById('UseSecurity')?.checked;
+        const scheme = useSec ? 'mqtts' : 'mqtt';
+        const pnum = port || (useSec ? 8883 : 1883);
+        const targets = backup ? `${host}:${pnum},${backup}:${pnum}` : `${host}:${pnum}`;
+        url = `${scheme}://${targets}` + (param ? `?clientId=${encodeURIComponent(param)}` : '');
+      } else if (p === 'Bacnet') {
+        url = `bacnet://${host}:${port || 47808}?batchSize=${param || 12}`;
+      }
+      if (url) document.getElementById('endpoint').value = url;
+    });
+
+    document.getElementById('protocol').addEventListener('change', upd);
+    document.getElementById('btnSyncS7Endpoint').addEventListener('click', buildS7Endpoint);
+    document.getElementById('primaryHost').addEventListener('input', buildS7Endpoint);
+    document.getElementById('primaryRack').addEventListener('input', buildS7Endpoint);
+    document.getElementById('primarySlot').addEventListener('input', buildS7Endpoint);
+    document.getElementById('backupHost').addEventListener('input', buildS7Endpoint);
+    document.getElementById('backupRack').addEventListener('input', buildS7Endpoint);
+    document.getElementById('backupSlot').addEventListener('input', buildS7Endpoint);
+
+    document.getElementById('chkRedundancyToggle').addEventListener('change', function(e) {
+      setRedundancyState(e.target.checked);
+    });
+    document.getElementById('chkRedundancyOption').addEventListener('change', function(e) {
+      setRedundancyState(e.target.checked);
+    });
+
+    upd();
+</script>
+}

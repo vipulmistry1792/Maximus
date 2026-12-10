@@ -1,0 +1,163 @@
+@model Maximus.ConfigUI.Controllers.TagsController.TagForm
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Add tag" : "Edit tag";
+    var deviceOptions = ViewBag.DeviceOptions as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
+    var deviceProtocolsJson = ViewBag.DeviceProtocolsJson as string ?? "{}";
+}
+<h1>@ViewData["Title"]</h1>
+<p class="lead">The address format depends on the server's protocol — see the hints below.</p>
+
+<form asp-action="Save" method="post" class="card">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+
+    <div class="row3">
+        <div>
+            <label asp-for="TagKey">Tag key</label>
+            <input asp-for="TagKey" placeholder="Maximus.PT01" />
+            <div class="hint">Unique business key, usually Device.Tag</div>
+        </div>
+        <div>
+            <label asp-for="DeviceKey">Device key (Server Id)</label>
+            <select asp-for="DeviceKey" asp-items="deviceOptions"></select>
+            <div class="hint">Configured Server Id from Protocol &amp; Servers</div>
+        </div>
+        <div>
+            <label asp-for="Name">Display name</label>
+            <input asp-for="Name" placeholder="PT01 Pressure" />
+        </div>
+    </div>
+
+    <label asp-for="NodeId">Address (NodeId / ItemID)</label>
+    <div style="display: flex; gap: 8px; align-items: stretch; margin-bottom: 4px;">
+        <input asp-for="NodeId" id="NodeId" placeholder='ns=3;s="DB_CCS"."PT01"' style="flex: 1; font-family: monospace;" />
+        <button type="button" id="btnBrowseOpcServer" class="btn btn-secondary" onclick="OpcTagBrowser.open({ mode: 'select' })" style="display: none; align-items: center; gap: 6px; white-space: nowrap; font-weight: 600; padding: 0 16px;">
+            🔍 Browse OPC Server...
+        </button>
+    </div>
+    <div id="protocolQuickChips" class="hint" style="margin-top:6px;">
+        <span id="protoAddressSummary"><strong>Click an example address to fill:</strong></span>
+        <span id="protoChipsList"></span>
+    </div>
+
+    <div class="row4">
+        <div>
+            <label asp-for="DataType">Data type</label>
+            <select asp-for="DataType" asp-items="Html.GetEnumSelectList<TagDataType>()"></select>
+        </div>
+        <div>
+            <label asp-for="Units">Units</label>
+            <input asp-for="Units" placeholder="bar" />
+        </div>
+        <div>
+            <label asp-for="Mode">Acquisition mode</label>
+            <select asp-for="Mode" asp-items="Html.GetEnumSelectList<AcquisitionMode>()"></select>
+        </div>
+        <div>
+            <label asp-for="QueueSize">Queue size</label>
+            <input asp-for="QueueSize" type="number" />
+        </div>
+    </div>
+
+    <div class="row3">
+        <div>
+            <label asp-for="SamplingIntervalMs">Sampling interval (ms)</label>
+            <input asp-for="SamplingIntervalMs" type="number" />
+        </div>
+        <div>
+            <label asp-for="PublishingIntervalMs">Publishing interval (ms)</label>
+            <input asp-for="PublishingIntervalMs" type="number" />
+        </div>
+        <div>
+            <label asp-for="Deadband">Deadband (absolute)</label>
+            <input asp-for="Deadband" type="number" step="any" />
+            <div class="hint">0 = log every change</div>
+        </div>
+    </div>
+
+    <div style="display: flex; gap: 32px; margin-top: 15px; margin-bottom: 5px;">
+        <div>
+            <label style="font-weight: 500; cursor: pointer;">
+                <input asp-for="Enabled" type="checkbox" /> Enabled
+            </label>
+            <div class="hint">Collect and poll tag readings from PLC / OPC server.</div>
+        </div>
+        <div>
+            <label style="font-weight: 500; cursor: pointer;">
+                <input asp-for="Historize" type="checkbox" /> Historize (Tag History)
+            </label>
+            <div class="hint">Write trend readings into the SQL <code>TagHistory</code> archive table.</div>
+        </div>
+    </div>
+
+    <div style="margin-top:20px">
+        <button class="btn btn-primary" type="submit">Save</button>
+        <a class="btn btn-secondary" asp-action="Index">Cancel</a>
+    </div>
+</form>
+
+<partial name="_OpcTagBrowserModal" />
+
+@section Scripts {
+<script>
+    (function () {
+        const deviceProtocols = @Html.Raw(deviceProtocolsJson);
+        const sel = document.getElementById('DeviceKey');
+        const btn = document.getElementById('btnBrowseOpcServer');
+
+        const isNewTag = @((Model.Id == 0).ToString().ToLowerInvariant());
+        const protocolExamples = {
+            ua:         { mode: '0', label: 'OPC UA (Subscription)',       chips: ['ns=3;s="DB_CCS"."PT01"', 'ns=2;i=1001'] },
+            opcua:      { mode: '0', label: 'OPC UA (Subscription)',       chips: ['ns=3;s="DB_CCS"."PT01"', 'ns=2;i=1001'] },
+            da:         { mode: '0', label: 'OPC DA (Subscription)',       chips: ['Maximus.PT01', 'Random.Int1'] },
+            opcda:      { mode: '0', label: 'OPC DA (Subscription)',       chips: ['Maximus.PT01', 'Random.Int1'] },
+            s7:         { mode: '1', label: 'Siemens S7 (Polling)',        chips: ['DB100.DBD0', 'DB100.DBW4', 'DB100.DBX8.0'] },
+            modbustcp:  { mode: '1', label: 'Modbus TCP (Polling)',        chips: ['HR:100', '40001', 'HR:100.3', '2@HR:100?swap=cdab'] },
+            modbusrtu:  { mode: '1', label: 'Modbus RTU (Polling)',        chips: ['HR:0', '40001', 'IR:10', 'C:0'] },
+            ethernetip: { mode: '1', label: 'EtherNet/IP (Polling)',       chips: ['Program:MainProgram.Temp', 'Mixer_Speed', 'CIP:0x04/0x64/0x03'] },
+            mqtt:       { mode: '0', label: 'MQTT v3.1.1 (Subscription)',  chips: ['plant/blender1/temp', 'plant/blender1/data#$.temp'] },
+            bacnet:     { mode: '1', label: 'BACnet/IP (Polling)',         chips: ['AI:1', 'AV:10', 'AO:2:PresentValue@8'] },
+            simulation: { mode: '0', label: 'Simulation (In-Process)',     chips: ['Sine:offset=50,amp=10,period=60', 'Ramp:min=0,max=100,step=1', 'Constant:value=42'] }
+        };
+
+        function updateBrowseButtonVisibility() {
+            if (!sel || !btn) return;
+            const key = (sel.value || '').trim().toLowerCase();
+            let proto = '';
+            for (const k in deviceProtocols) {
+                if (k.toLowerCase() === key) {
+                    proto = (deviceProtocols[k] || '').trim().toLowerCase();
+                    break;
+                }
+            }
+            const isOpc = (proto === 'da' || proto === 'ua' || proto === 'opcda' || proto === 'opcua' || proto === 'opc da' || proto === 'opc ua');
+            btn.style.display = isOpc ? 'inline-flex' : 'none';
+
+            const info = protocolExamples[proto] || { mode: null, label: 'Any Protocol', chips: ['DB100.DBD0', 'HR:100', 'ns=3;s="DB_CCS"."PT01"', 'plant/blender1/temp', 'AI:1'] };
+            const summary = document.getElementById('protoAddressSummary');
+            const chipsHost = document.getElementById('protoChipsList');
+            if (summary && chipsHost) {
+                summary.innerHTML = '<strong>' + info.label + ' — click an example address:</strong> ';
+                chipsHost.innerHTML = '';
+                info.chips.forEach(c => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'chip-btn';
+                    b.textContent = c;
+                    b.onclick = () => { document.getElementById('NodeId').value = c; };
+                    chipsHost.appendChild(b);
+                });
+            }
+            if (isNewTag && info.mode !== null) {
+                const modeSel = document.getElementById('Mode');
+                if (modeSel) modeSel.value = info.mode;
+            }
+        }
+
+        if (sel) {
+            sel.addEventListener('change', updateBrowseButtonVisibility);
+        }
+        updateBrowseButtonVisibility();
+    })();
+</script>
+}

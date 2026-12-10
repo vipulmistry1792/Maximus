@@ -1,0 +1,204 @@
+@* @model List<MappingPostAction>
+@{
+    ViewData["Title"] = "Mapping Post-Actions";
+    var without = ViewBag.WithoutAction as List<string> ?? new List<string>();
+    var liveTags = ViewBag.LiveTags as HashSet<string> ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+}
+
+<h1>Mapping Post-Actions</h1>
+<p class="lead">
+    The tag write performed <strong>after</strong> a mapped row commits — the second half of the
+    WinCC handshake (for example, resetting <code>END_BATCH</code> to 0 so the PLC learns the batch
+    was stored). A post-action runs only when a mapping on the same
+    <em>target table + row group</em> succeeds, in ascending order.
+</p>
+
+@if (TempData["warn"] is string warn)
+{
+    <div class="alert err">@warn</div>
+}
+
+<p><a class="btn btn-primary" asp-action="Create">+ New post-action</a></p>
+
+@if (without.Count > 0)
+{
+    <div class="alert err">
+        <strong>Mapping groups with no post-action:</strong>
+        @string.Join(", ", without).
+        This is fine for groups that need no handshake, but a batch write that is meant to reset a
+        trigger tag will re-fire every scan without one.
+    </div>
+}
+
+@if (Model.Count == 0)
+{
+    <p>No post-actions defined yet. Add one, or seed them with
+    <code>db/seed/protocols/03_ccs_batch_mappings.sql</code>.</p>
+}
+else
+{
+    <table class="grid">
+        <thead>
+            <tr>
+                <th>Target table</th><th>Row group</th><th>Order</th>
+                <th>Write-back tag</th><th>Value</th><th>Type</th><th>Enabled</th><th></th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var m in Model)
+        {
+            <tr class="@(m.Enabled ? "" : "muted")">
+                <td><code>@m.TargetTable</code></td>
+                <td>@(m.RowGroup ?? "(any)")</td>
+                <td>@m.Order</td>
+                <td>
+                    <code>@m.TagKey</code>
+                    @if (!liveTags.Contains(m.TagKey))
+                    {
+                        <span class="badge off" title="Not an enabled tag in TagMaster">not acquired</span>
+                    }
+                </td>
+                <td>@m.Value</td>
+                <td>@m.ValueType</td>
+                <td>@(m.Enabled ? "yes" : "no")</td>
+                <td class="actions">
+                    <a class="btn btn-sm btn-secondary" asp-action="Edit" asp-route-id="@m.Id">Edit</a>
+                    <form asp-action="Delete" asp-route-id="@m.Id" method="post"
+                          onsubmit="return confirm('Delete this post-action?');" style="display:inline">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+} *@
+@model List<MappingPostAction>
+
+@{
+    ViewData["Title"] = "Mapping Post-Actions";
+    var without = ViewBag.WithoutAction as List<string> ?? new();
+    var liveTags = ViewBag.LiveTags as HashSet<string> ?? new(StringComparer.OrdinalIgnoreCase);
+}
+
+<div class="actions">
+    <div>
+        <h1>Mapping Post-Actions</h1>
+        <p class="lead">
+            Configure the tag write performed after a mapped row commits.
+            These actions complete the WinCC handshake (for example resetting
+            <code>END_BATCH</code> back to 0).
+        </p>
+    </div>
+
+    <a class="btn btn-primary" asp-action="Create">Add Post-Action</a>
+</div>
+
+@if (TempData["warn"] is string warn)
+{
+    <div class="alert err">
+        @warn
+    </div>
+}
+
+@if (without.Any())
+{
+    <div class="alert err">
+        <strong>Mapping groups with no post-action:</strong>
+        @string.Join(", ", without)
+    </div>
+}
+
+<div class="table-responsive">
+<table>
+    <thead>
+    <tr>
+        <th>Target Table</th>
+        <th>Row Group</th>
+        <th>Order</th>
+        <th>Write-back Tag</th>
+        <th>Value</th>
+        <th>Type</th>
+        <th>Status</th>
+        <th></th>
+    </tr>
+    </thead>
+    <tbody>
+
+    @foreach (var m in Model)
+    {
+        <tr class="@(m.Enabled ? "" : "muted")">
+
+            <td>
+                <code>@m.TargetTable</code>
+            </td>
+
+            <td>
+                @(m.RowGroup ?? "—")
+            </td>
+
+            <td>
+                @m.Order
+            </td>
+
+            <td>
+                <strong>@m.TagKey</strong>
+
+                @if (!liveTags.Contains(m.TagKey))
+                {
+                    <div>
+                        <span class="badge err">Not acquired</span>
+                    </div>
+                }
+            </td>
+
+            <td>
+                @m.Value
+            </td>
+
+            <td>
+                <span class="badge proto">
+                    @m.ValueType
+                </span>
+            </td>
+
+            <td>
+                @(m.Enabled ? "Enabled" : "Disabled")
+            </td>
+
+            <td>
+                <a class="btn btn-secondary btn-sm"
+                   asp-action="Edit"
+                   asp-route-id="@m.Id">
+                    Edit
+                </a>
+
+                <form class="inline"
+                      asp-action="Delete"
+                      asp-route-id="@m.Id"
+                      method="post"
+                      onsubmit="return confirm('Delete this post-action?');">
+
+                    @Html.AntiForgeryToken()
+
+                    <button class="btn btn-danger btn-sm" type="submit">
+                        Delete
+                    </button>
+                </form>
+            </td>
+
+        </tr>
+    }
+
+    @if (!Model.Any())
+    {
+        <tr>
+            <td colspan="8" class="muted" style="text-align:center;padding:24px;">
+                No post-actions defined yet.
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+</div>

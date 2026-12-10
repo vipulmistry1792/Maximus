@@ -1,0 +1,82 @@
+@model MappingPostAction
+@{
+    ViewData["Title"] = Model.Id == 0 ? "New Post-Action" : "Edit Post-Action";
+    var tags = ViewBag.Tags as List<string> ?? new List<string>();
+    var valueTypes = ViewBag.ValueTypes as string[] ?? Array.Empty<string>();
+    var tables = ViewBag.Tables as List<string> ?? new List<string>();
+    var groups = ViewBag.RowGroups as List<string> ?? new List<string>();
+}
+
+<h1>@ViewData["Title"]</h1>
+<p class="lead">
+    Runs after a mapped row on the same target table and row group commits. Use it for the PLC
+    handshake — resetting the trigger tag so the batch is not written twice.
+</p>
+
+<form asp-action="Save" method="post" class="card">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="CreatedAtUtc" />
+    <input type="hidden" asp-for="CreatedBy" />
+
+    <h2>Scope</h2>
+    <div class="row4">
+        <div>
+            <label asp-for="TargetTable">Target table</label>
+            <input asp-for="TargetTable" list="tableList" placeholder="Batch_Summary" />
+            <datalist id="tableList">
+                @foreach (var t in tables) { <option value="@t"></option> }
+            </datalist>
+            <div class="hint">Must match the mapping&rsquo;s target table exactly.</div>
+        </div>
+        <div>
+            <label asp-for="RowGroup">Row group</label>
+            <input asp-for="RowGroup" list="groupList" placeholder="summary_ccs1025" />
+            <datalist id="groupList">
+                @foreach (var g in groups) { <option value="@g"></option> }
+            </datalist>
+            <div class="hint">Blank = any row group on this table.</div>
+        </div>
+        <div>
+            <label asp-for="Order">Order</label>
+            <input asp-for="Order" type="number" min="0" />
+            <div class="hint">Ascending. Actions in the same group run in this order.</div>
+        </div>
+        <div>
+            <label asp-for="Name">Name</label>
+            <input asp-for="Name" placeholder="Reset END_BATCH" />
+        </div>
+    </div>
+    <label style="font-weight:400"><input asp-for="Enabled" type="checkbox" /> Enabled</label>
+
+    <h2>Write-back</h2>
+    <div class="row4">
+        <div>
+            <label asp-for="TagKey">Tag to write</label>
+            <input asp-for="TagKey" list="tagList" placeholder="CCS1025_S7.END_BATCH" />
+            <datalist id="tagList">
+                @foreach (var t in tags) { <option value="@t"></option> }
+            </datalist>
+            <div class="hint">FK &rarr; TagMaster.TagKey. Must be an acquired tag.</div>
+        </div>
+        <div>
+            <label asp-for="Value">Value</label>
+            <input asp-for="Value" placeholder="0" />
+            <div class="hint">The literal to write, coerced by the type.</div>
+        </div>
+        <div>
+            <label asp-for="ValueType">Value type</label>
+            <select asp-for="ValueType">
+                @foreach (var v in valueTypes)
+                {
+                    <option value="@v" selected="@(v == Model.ValueType)">@v</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    <div class="actions">
+        <button type="submit" class="btn btn-primary">Save</button>
+        <a class="btn btn-secondary" asp-action="Index">Cancel</a>
+    </div>
+</form>

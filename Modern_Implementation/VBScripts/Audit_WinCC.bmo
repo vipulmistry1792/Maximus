@@ -1,0 +1,394 @@
+' Global Definitions Area
+' global connection string to database. 
+' a call to any function in this module will load constants. 
+Public Const gStrConn_Audit ="DSN=Fitz_Audit;Trusted_Connection=Yes;"
+
+'----------------------------------------------------------------------------------------------------------------
+
+' LoadGlobals
+' loads global constants. 
+Sub LoadGlobalDefs_Audit()
+' doesn't do anything but load the above global constants. 
+End Sub
+Function LogSQLExecution_audit(strSQLQuery, strStatus, strMessage)
+
+Dim LogFilePath : LogFilePath = HMIRuntime.ActiveProject.Path & "\SQL Logs\"
+
+Dim logFileName
+logFileName = LogFilePath & "SQL_Log_" & Year(Now()) & "-" & Right("0" & Month(Now()),2) & "-" & Right("0" & Day(Now()),2) & ".csv"
+
+Dim fileSysObj : Set fileSysObj = CreateObject("Scripting.FileSystemObject")
+
+strSQLQuery = Replace(strSQLQuery,",",";")
+strMessage  = Replace(strMessage,",",";")
+
+Dim sPrintString
+sPrintString = Now() & "," & strSQLQuery & "," & strStatus & "," & strMessage
+
+Dim myLogFile, results
+
+On Error Resume Next
+
+If Not fileSysObj.FolderExists(LogFilePath) Then
+    fileSysObj.CreateFolder(LogFilePath)
+End If
+
+If Not fileSysObj.FileExists(logFileName) Then
+    Set myLogFile = fileSysObj.OpenTextFile(logFileName, 8, True)
+    myLogFile.WriteLine "DateTime,SQL Query,Status,Message"
+Else
+    Set myLogFile = fileSysObj.OpenTextFile(logFileName, 8, True)
+End If
+
+myLogFile.WriteLine sPrintString
+
+myLogFile.Close
+
+Set myLogFile = Nothing
+Set fileSysObj = Nothing
+
+If Err.Number <> 0 Then
+    results = -1
+Else
+    results = 1
+End If
+
+LogSQLExecution_audit = results
+
+End Function
+' ===========================================================================
+' INI File Configuration Reader for WinCC Audit Database
+' Reads database connection strings from CCS.Auth.WinCC.ini or CCS.Reporting.WinCC.ini
+' ===========================================================================
+Function ReadIniString(strSection, strKey, strDefault, strFilePath)
+    Dim fso, file, line, inSection, eqPos, curKey, curVal, secName
+    ReadIniString = strDefault
+    On Error Resume Next
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    If Not fso.FileExists(strFilePath) Then
+        Set fso = Nothing
+        Exit Function
+    End If
+
+    Set file = fso.OpenTextFile(strFilePath, 1)
+    inSection = False
+
+    Do While Not file.AtEndOfStream
+        line = Trim(file.ReadLine)
+        If Len(line) > 0 Then
+            If Left(line, 1) <> ";" And Left(line, 1) <> "#" Then
+                If Left(line, 1) = "[" And Right(line, 1) = "]" Then
+                    secName = Mid(line, 2, Len(line) - 2)
+                    If LCase(Trim(secName)) = LCase(Trim(strSection)) Then
+                        inSection = True
+                    Else
+                        inSection = False
+                    End If
+                ElseIf inSection Then
+                    eqPos = InStr(line, "=")
+                    If eqPos > 1 Then
+                        curKey = Trim(Left(line, eqPos - 1))
+                        If LCase(curKey) = LCase(Trim(strKey)) Then
+                            curVal = Trim(Mid(line, eqPos + 1))
+                            If Len(curVal) >= 2 Then
+                                If (Left(curVal, 1) = """" And Right(curVal, 1) = """") Or (Left(curVal, 1) = "'" And Right(curVal, 1) = "'") Then
+                                    curVal = Mid(curVal, 2, Len(curVal) - 2)
+                                End If
+                            End If
+                            ReadIniString = curVal
+                            Exit Do
+                        End If
+                    End If
+                End If
+            End If
+        End If
+    Loop
+
+    file.Close
+    Set file = Nothing
+    Set fso = Nothing
+    Err.Clear
+End Function
+
+Function GetAuthIniPath()
+    Dim fso, p, cand
+    GetAuthIniPath = ""
+    On Error Resume Next
+    Set fso = CreateObject("Scripting.FileSystemObject")
+
+    p = HMIRuntime.ActiveProject.Path
+    If Len(p) > 0 Then
+        cand = p & "\CCS.Auth.WinCC.ini"
+        If fso.FileExists(cand) Then
+            GetAuthIniPath = cand
+            Set fso = Nothing
+            Exit Function
+        End If
+        cand = p & "\bin\CCS.Auth.WinCC.ini"
+        If fso.FileExists(cand) Then
+            GetAuthIniPath = cand
+            Set fso = Nothing
+            Exit Function
+        End If
+        cand = p & "\CCS.Reporting.WinCC.ini"
+        If fso.FileExists(cand) Then
+            GetAuthIniPath = cand
+            Set fso = Nothing
+            Exit Function
+        End If
+    End If
+
+    If fso.FileExists("CCS.Auth.WinCC.ini") Then
+        GetAuthIniPath = "CCS.Auth.WinCC.ini"
+        Set fso = Nothing
+        Exit Function
+    End If
+
+    Set fso = Nothing
+    Err.Clear
+End Function
+
+Function GetAuditConnectionString()
+    Dim iniPath, connStr
+    iniPath = GetAuthIniPath()
+    connStr = ""
+
+    If Len(iniPath) > 0 Then
+        ' 1. Check [AuditDatabase] section in CCS.Auth.WinCC.ini
+        connStr = ReadIniString("AuditDatabase", "ConnectionString", "", iniPath)
+        ' 2. Fallback to [Audit] section in CCS.Reporting.WinCC.ini
+        If Len(connStr) = 0 Then
+            connStr = ReadIniString("Audit", "ConnectionString", "", iniPath)
+        End If
+    End If
+
+    If Len(connStr) = 0 Then
+        connStr = gStrConn_Audit
+    End If
+
+    ' Prepend SQLOLEDB provider if plain SQL Server connection string without Provider/DSN
+    If InStr(1, UCase(connStr), "PROVIDER=") = 0 And InStr(1, UCase(connStr), "DSN=") = 0 Then
+        connStr = "Provider=SQLOLEDB.1;" & connStr
+    End If
+
+    GetAuditConnectionString = connStr
+End Function
+
+' ===========================================================================
+' Function : GetAuditConnection
+' Purpose  : Returns an ADODB connection object using INI configuration (ODBC DSN or OLEDB)
+' ===========================================================================
+Function GetAuditConnection()
+    Dim conn, connStr
+    On Error Resume Next
+
+    connStr = GetAuditConnectionString()
+    Set conn = CreateObject("ADODB.Connection")
+    conn.Open connStr
+
+    If Err.Number <> 0 Then
+        'MsgBox "Audit DB Connection Error: " & Err.Description
+        Set conn = Nothing
+        Err.Clear
+    End If
+
+    Set GetAuditConnection = conn
+End Function
+
+' ===========================================================================
+' Subroutine : LoadLastAuditContext
+' Purpose    : Reads last Audit DB entry and updates WinCC Runtime tags
+' ===========================================================================
+'Sub LoadLastAuditContext()
+'
+'    Dim conn, rs, sql
+'    On Error Resume Next
+'
+'    Set conn = GetAuditConnection()
+'    If conn Is Nothing Then Exit Sub
+'
+'    sql = "SELECT TOP 1 ProjectID, ProjectName, TimeZoneOffset, WindowsUser, ComputerName " & _
+'          "FROM [dbo].[CL_TRAILDATA] ORDER BY ID DESC"
+'
+'    Set rs = CreateObject("ADODB.Recordset")
+'    rs.Open sql, conn
+'
+'    If Not rs.EOF Then
+'        HMIRuntime.Tags("PROJECTID").Write rs("ProjectID")
+'        HMIRuntime.Tags("PROJECTNAME").Write rs("ProjectName")
+'        HMIRuntime.Tags("TIMEZONEOFFSET").Write rs("TimeZoneOffset")
+'        HMIRuntime.Tags("WINDOWSUSER").Write rs("WindowsUser")
+'        HMIRuntime.Tags("COMPUTERNAME").Write rs("ComputerName")
+'    End If
+'
+'    ' Also store current WinCC operator name
+'    HMIRuntime.Tags("OPERATOR_NAME").Write HMIRuntime.Tags("@CurrentUser").Read
+'
+'    rs.Close
+'    conn.Close
+'    Set rs = Nothing
+'    Set conn = Nothing
+'
+'    If Err.Number <> 0 Then
+'        'MsgBox "LoadLastAuditContext Error: " & Err.Description
+'        Err.Clear
+'    End If
+'    On Error GoTo 0
+'End Sub
+
+
+' ===========================================================================
+' Function : CUSTOM_AUDIT_NEW_WINCC
+' Purpose  : Inserts a custom audit record into Audit DB
+' ===========================================================================
+'Function CUSTOM_AUDIT_NEW_WINCC(ByRef USERNAME, ByRef DESCRIPTION, ByRef OPERATION, ByRef OLD_VALUE, ByRef NEW_VALUE, ByRef REASON)
+Function CUSTOM_AUDIT_NEW_WINCC(USERNAME,  DESCRIPTION,  OPERATION,  OLD_VALUE,  NEW_VALUE, REASON)
+    Dim conn, cmd, sql
+    Dim DD, MM, YY, HH, MI, SS, MS
+    Dim PROJECTID, PROJECTNAME, DATETIME, TIMEZONE, WUSER, CNAME,result
+    Dim LOCALIP, REMOTEIP, PRODUCTNAME, APPNAME
+
+    On Error Resume Next
+
+    ' --- Read context tags from WinCC runtime with safe fallbacks ---
+    PROJECTID = Trim(CStr(HMIRuntime.Tags("PROJECTID").Read))
+    If Len(PROJECTID) <> 36 Or InStr(PROJECTID, "-") = 0 Then
+        PROJECTID = "00000000-0000-0000-0000-000000000000"
+    End If
+
+    PROJECTNAME = Trim(CStr(HMIRuntime.Tags("PROJECTNAME").Read))
+    If Len(PROJECTNAME) = 0 Then PROJECTNAME = "CCS720"
+
+    TIMEZONE = HMIRuntime.Tags("TIMEZONEOFFSET").Read
+    If Not IsNumeric(TIMEZONE) Then TIMEZONE = 0
+
+    WUSER = Trim(CStr(HMIRuntime.Tags("WINDOWSUSER").Read))
+    If Len(WUSER) = 0 Then WUSER = Trim(CStr(HMIRuntime.Tags("@CurrentUser").Read))
+    If Len(WUSER) = 0 Then WUSER = "SYSTEM"
+
+    CNAME = Trim(CStr(HMIRuntime.Tags("COMPUTERNAME").Read))
+    If Len(CNAME) = 0 Then CNAME = Trim(CStr(HMIRuntime.Tags("@ServerName").Read))
+    If Len(CNAME) = 0 Then CNAME = "LOCAL"
+
+    PRODUCTNAME  = "WinCC"
+    APPNAME      = "CCS720"
+
+    ' --- Get IPs ---
+    LOCALIP  = GetLocalIPAddress()
+    REMOTEIP = GetRemoteIPAddress()
+
+'    ' --- Timestamp ---
+'    DD = Right("0" & Day(Now), 2)
+'    MM = Right("0" & Month(Now), 2)
+'    YY = Year(Now)
+'    HH = Right("0" & Hour(Now), 2)
+'    MI = Right("0" & Minute(Now), 2)
+'    SS = Right("0" & Second(Now), 2)
+'    MS = Right("000" & CInt((Timer - Int(Timer)) * 1000), 3) ' milliseconds
+'    DATETIME = MM & "/" & DD & "/" & YY & " " & HH & ":" & MI & ":" & SS & "." & MS
+	Dim utcTime
+	Dim utcTime_Min
+	utcTime_Min=HMIRuntime.Tags("Timezone_Tot_Mint_Audit").Read
+	utcTime = DateAdd("n", utcTime_Min, Now)   '330 minutes = 5 hours 30 minutes
+	
+	' --- Timestamp ---
+	DD = Right("0" & Day(utcTime), 2)
+	MM = Right("0" & Month(utcTime), 2)
+	YY = Year(utcTime)
+	HH = Right("0" & Hour(utcTime), 2)
+	MI = Right("0" & Minute(utcTime), 2)
+	SS = Right("0" & Second(utcTime), 2)
+	MS = Right("000" & CInt((Timer - Int(Timer)) * 1000), 3)
+	
+	DATETIME = MM & "/" & DD & "/" & YY & " " & HH & ":" & MI & ":" & SS & "." & MS
+    ' --- Escape single quotes to avoid SQL injection or syntax errors ---
+    DESCRIPTION   = Replace(DESCRIPTION, "'", "''")
+    OPERATION     = Replace(OPERATION, "'", "''")
+    OLD_VALUE     = Replace(OLD_VALUE, "'", "''")
+    NEW_VALUE     = Replace(NEW_VALUE, "'", "''")
+    USERNAME      = Replace(USERNAME, "'", "''")
+    PROJECTNAME   = Replace(PROJECTNAME, "'", "''")
+    WUSER         = Replace(WUSER, "'", "''")
+    CNAME         = Replace(CNAME, "'", "''")
+    REASON        = Replace(REASON, "'", "''")
+    LOCALIP       = Replace(LOCALIP, "'", "''")
+    REMOTEIP      = Replace(REMOTEIP, "'", "''")
+    PRODUCTNAME   = Replace(PRODUCTNAME, "'", "''")
+    APPNAME       = Replace(APPNAME, "'", "''")
+
+    ' --- Build SQL (include all NOT NULL columns except ID) ---
+    sql = "INSERT INTO [dbo].[CL_TRAILDATA] (" & _
+          "[ProjectID],[ProjectName],[DateTime],[TimeZoneOffset],[WindowsUser],[ApplicationUser],[ComputerName]," & _
+          "[CategoryID],[SubCategoryID],[TargetID],[TargetName],[SpecificChangeID],[ModificationID],[OldValue],[NewValue]," & _
+          "[OperatorMsgID],[Reason],[AuditType],[Legacy_ProjectGUID],[Legacy_DatabaseName],[Legacy_ApplicationName]," & _
+          "[Legacy_TableName],[Legacy_FieldName],[Legacy_EventType],[Legacy_EventItem]," & _
+          "[LocalIPAddress],[RemoteIPAddress],[ProductName],[ApplicationName],[TrackingCheckSum]" & _
+          ") VALUES (" & _
+          "'" & PROJECTID & "'," & _
+          "'" & PROJECTNAME & "'," & _
+          "'" & DATETIME & "'," & _
+          TIMEZONE & "," & _
+          "'" & WUSER & "'," & _
+          "'" & USERNAME & "'," & _
+          "'" & CNAME & "'," & _
+          "17,0,0," & _
+          "'" & DESCRIPTION & "'," & _
+          "'" & OPERATION & "'," & _
+          "5," & _
+          "'" & OLD_VALUE & "'," & _
+          "'" & NEW_VALUE & "'," & _
+          "0,'" & REASON & "'," & _
+          "'OA'," & _
+          "'00000000-0000-0000-0000-000000000000'," & _
+          "NULL,NULL,NULL,NULL,NULL,NULL," & _
+          "'" & LOCALIP & "'," & _
+          "'" & REMOTEIP & "'," & _
+          "'" & PRODUCTNAME & "'," & _
+          "'" & APPNAME & "'," & _
+          "'" & DATETIME & "'" & _
+          ")"
+
+    ' --- Execute SQL ---
+    Set conn = GetAuditConnection()
+    If conn Is Nothing Then Exit Function
+
+    Set cmd = CreateObject("ADODB.Command")
+    cmd.ActiveConnection = conn
+    cmd.CommandText = sql
+    cmd.Execute result
+
+    conn.Close
+    Set cmd = Nothing
+    Set conn = Nothing
+
+    If Err.Number <> 0 Then
+        'MsgBox "CUSTOM_AUDIT_NEW_WINCC Error: " & Err.Description
+        Err.Clear
+    End If
+
+    On Error GoTo 0
+
+End Function
+
+' --- Function to get local IP address ---
+Function GetLocalIPAddress()
+    Dim objWMIService, colItems, objItem, ipAddress
+    ipAddress = ""
+    On Error Resume Next
+    Set objWMIService = GetObject("winmgmts:\\.\root\cimv2")
+    Set colItems = objWMIService.ExecQuery("Select * from Win32_NetworkAdapterConfiguration where IPEnabled = True")
+    For Each objItem In colItems
+        If Not IsNull(objItem.IPAddress) Then
+            ipAddress = objItem.IPAddress(0)
+            Exit For
+        End If
+    Next
+    If ipAddress = "" Then ipAddress = "127.0.0.1"
+    GetLocalIPAddress = ipAddress
+    On Error GoTo 0
+End Function
+
+' --- Stub for remote IP detection (use same or adjust) ---
+Function GetRemoteIPAddress()
+    GetRemoteIPAddress = GetLocalIPAddress()
+End Function

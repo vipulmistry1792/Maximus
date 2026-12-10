@@ -1,0 +1,161 @@
+@model ReportTemplate
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Create Report Template" : $"Edit Template {Model.TemplateKey}";
+    var equipmentList = ViewBag.EquipmentProfiles as List<EquipmentProfile> ?? new();
+    var sites = ViewBag.Sites as List<SiteConfiguration> ?? new();
+}
+
+<h1>@ViewData["Title"] (Rev @Model.Revision)</h1>
+<p class="lead">Configure document properties, layout orientation, and view dynamic sections and electronic signature workflow.</p>
+
+<form asp-action="Save" method="post" class="card">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="CreatedAtUtc" />
+    <input type="hidden" asp-for="CreatedBy" />
+    <input type="hidden" asp-for="Revision" />
+
+    <div class="row3">
+        <div>
+            <label asp-for="TemplateKey">Template Key</label>
+            <input asp-for="TemplateKey" placeholder="e.g. CCS-STANDARD, TP-STANDARD" required />
+        </div>
+        <div>
+            <label asp-for="Name">Template Name</label>
+            <input asp-for="Name" placeholder="e.g. CCS Roller Compactor Standard Batch Report" required />
+        </div>
+        <div>
+            <label asp-for="Status">GAMP 5 Validation Status</label>
+            <select asp-for="Status">
+                <option value="Draft" selected="@(Model.Status == "Draft")">Draft (Work in Progress)</option>
+                <option value="UnderReview" selected="@(Model.Status == "UnderReview")">Under Review (Validation Testing)</option>
+                <option value="Approved" selected="@(Model.Status == "Approved")">Approved (GMP Production Effective)</option>
+                <option value="Retired" selected="@(Model.Status == "Retired")">Retired (Archived)</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="row3">
+        <div>
+            <label asp-for="RecipeType">Recipe Type / Batch Kind</label>
+            <input asp-for="RecipeType" placeholder="e.g. Production, CIP, SIP, Drain" />
+        </div>
+        <div>
+            <label asp-for="EquipmentProfileId">Target Equipment Archetype</label>
+            <select asp-for="EquipmentProfileId">
+                <option value="">— All Equipment —</option>
+                @foreach (var e in equipmentList)
+                {
+                    <option value="@e.Id" selected="@(Model.EquipmentProfileId == e.Id)">@e.Name (@e.EquipmentCode)</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label asp-for="SiteConfigurationId">Plant Site Scope</label>
+            <select asp-for="SiteConfigurationId">
+                <option value="">— Global Default —</option>
+                @foreach (var s in sites)
+                {
+                    <option value="@s.Id" selected="@(Model.SiteConfigurationId == s.Id)">@s.SiteName</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    <div class="row3">
+        <div>
+            <label asp-for="PageSize">Page Size</label>
+            <select asp-for="PageSize">
+                <option value="A4" selected="@(Model.PageSize == "A4")">A4 (210 x 297 mm)</option>
+                <option value="Letter" selected="@(Model.PageSize == "Letter")">Letter (8.5 x 11 in)</option>
+            </select>
+        </div>
+        <div>
+            <label asp-for="Orientation">Page Orientation</label>
+            <select asp-for="Orientation">
+                <option value="Portrait" selected="@(Model.Orientation == "Portrait")">Portrait</option>
+                <option value="Landscape" selected="@(Model.Orientation == "Landscape")">Landscape</option>
+            </select>
+        </div>
+        <div>
+            <label asp-for="RequireSignOff">21 CFR Part 11 Electronic Sign-off</label>
+            <select asp-for="RequireSignOff">
+                <option value="true" selected="@Model.RequireSignOff">Mandatory (Draft watermark until signed)</option>
+                <option value="false" selected="@(!Model.RequireSignOff)">Optional (No draft watermark)</option>
+            </select>
+        </div>
+    </div>
+
+    <div>
+        <label asp-for="Description">Description &amp; Regulatory Notes</label>
+        <textarea asp-for="Description" rows="2" placeholder="e.g. Validated batch report for roller compaction conforming to 21 CFR Part 11."></textarea>
+    </div>
+
+    <div class="form-actions" style="margin-top: 1.5rem; display: flex; gap: 0.75rem; align-items: center;">
+        <button type="submit" class="btn btn-primary">Save Template (Increments Revision)</button>
+        @if (Model.Id > 0)
+        {
+            <a asp-action="Preview" asp-route-id="@Model.Id" class="btn btn-primary" style="background:#0284c7; border-color:#0284c7;">🎨 View Live Graphic Preview</a>
+        }
+        <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+    </div>
+</form>
+
+@if (Model.Id > 0)
+{
+    <h2 style="margin-top: 2.5rem;">Configured Report Sections (@Model.Sections.Count)</h2>
+    <table>
+        <tr>
+            <th>Order</th>
+            <th>Section Key</th>
+            <th>Title</th>
+            <th>Section Type</th>
+            <th>Page Break</th>
+            <th>Fields / Columns</th>
+            <th>Charts</th>
+            <th>Status</th>
+        </tr>
+        @foreach (var s in Model.Sections.OrderBy(x => x.SortOrder))
+        {
+            <tr>
+                <td>@s.SortOrder</td>
+                <td><strong>@s.SectionKey</strong></td>
+                <td>@s.Title</td>
+                <td><span class="badge on">@s.SectionType</span></td>
+                <td>@(s.PageBreakBefore ? "Yes" : "No")</td>
+                <td>@s.Fields.Count columns</td>
+                <td>@s.Charts.Count charts</td>
+                <td><span class="badge @(s.Visible ? "on" : "off")">@(s.Visible ? "Visible" : "Hidden")</span></td>
+            </tr>
+        }
+        @if (!Model.Sections.Any())
+        {
+            <tr><td colspan="8" class="muted">No sections configured. Default 7-band sections will be applied at render time.</td></tr>
+        }
+    </table>
+
+    <h2 style="margin-top: 2rem;">21 CFR Part 11 Electronic Signature Workflow (@Model.SignatureWorkflows.Count Steps)</h2>
+    <table>
+        <tr>
+            <th>Step #</th>
+            <th>Required Role</th>
+            <th>Signature Caption</th>
+            <th>Default Meaning / Reason</th>
+            <th>Mandatory</th>
+        </tr>
+        @foreach (var sig in Model.SignatureWorkflows.OrderBy(x => x.StepNumber))
+        {
+            <tr>
+                <td><strong>Tier @sig.StepNumber</strong></td>
+                <td>@sig.RoleName</td>
+                <td>@sig.Caption</td>
+                <td><em>@sig.DefaultMeaning</em></td>
+                <td><span class="badge @(sig.IsMandatory ? "on" : "off")">@(sig.IsMandatory ? "Required" : "Optional")</span></td>
+            </tr>
+        }
+        @if (!Model.SignatureWorkflows.Any())
+        {
+            <tr><td colspan="5" class="muted">Using standard 3-Tier Global Pharma sign-off workflow (Operator -> Supervisor -> QA Release).</td></tr>
+        }
+    </table>
+}

@@ -1,0 +1,196 @@
+using System.Collections.Concurrent;
+using System.Reflection;
+using System.Runtime.Versioning;
+using Microsoft.Extensions.Logging;
+using CCS.Infrastructure.Opc.Da;
+
+namespace CCS.Infrastructure.Opc.Da;
+
+/// <summary>
+/// Concrete <see cref="IOpcDaClient"/> for classic (COM) OPC DA servers, implemented with
+/// late-bound COM over the OPC Foundation "OPC Automation" wrapper (ProgID OPC.Automation)
+/// that ships with the OPC Core Components Redistributable. Late binding via reflection
+/// means the project compiles with no interop assembly or vendor SDK, and binds at runtime
+/// to whatever DA server is installed on the host.
+///
+/// COM/OPC DA is single-threaded-apartment; all COM calls are marshalled onto one dedicated
+/// STA thread. DA classic has no managed event story through late binding, so this client
+/// polls each active group's items from the device at the group UpdateRate and raises
+/// <see cref="DataChanged"/> on value/quality change — functionally equivalent for
+/// historisation. For true async DataChange callbacks, replace this with a typed-interop
+/// implementation of IOpcDaClient (the interface boundary keeps the rest of the system intact).
+/// </summary>
+[SupportedOSPlatform("windows")]
+public sealed class OpcDaAutomationClient : IOpcDaClient
+{
+    private readonly ILogger _log;
+    private readonly StaPump _pump = new();
+    private object? _server;                                   // OPCServer COM object
+    private readonly ConcurrentDictionary<string, object> _items = new();   // itemId -> OPCItem
+    private readonly ConcurrentDictionary<string, (object? v, short q)> _last = new();
+    private readonly List<Timer> _timers = new();
+    private object? _adhocGroup;
+    private int _handleSeq;
+
+    public event EventHandler<OpcDaItemUpdate>? DataChanged;
+
+    public OpcDaAutomationClient(ILogger log) => _log = log;
+
+    public Task ConnectAsync(string progId, CancellationToken ct) => _pump.Run(() =>
+    {
+        var t = Type.GetTypeFromProgID("OPC.Automation.1", throwOnError: false)
+             ?? Type.GetTypeFromProgID("OPC.Automation", throwOnError: false)
+             ?? throw new InvalidOperationException(
+                 "OPC Automation wrapper not found. Install the OPC Core Components Redistributable on this host.");
+        _server = Activator.CreateInstance(t)
+                  ?? throw new InvalidOperationException("Could not create OPCServer COM object.");
+        Inv(_server, "Connect", progId);
+        _log.LogInformation("OPC DA connected to {ProgId}", progId);
+    });
+
+    public Task AddGroupAsync(string groupName, int updateRateMs, float deadband, string[] itemIds, CancellationToken ct) => _pump.Run(() =>
+    {
+        var groups = Get(_server!, "OPCGroups");
+        var grp = Inv(groups!, "Add", groupName)!;
+        Set(grp, "UpdateRate", updateRateMs);
+        if (deadband > 0) Set(grp, "DeadBand", deadband);
+        Set(grp, "IsActive", true);
+        Set(grp, "IsSubscribed", false);
+        var items = Get(grp, "OPCItems")!;
+        foreach (var id in itemIds)
+        {
+            try
+            {
+                var item = Inv(items, "AddItem", id, ++_handleSeq)!;
+                _items[id] = item;
+            }
+            catch (Exception ex) { _log.LogWarning(ex, "OPC DA AddItem failed for {Item}", id); }
+        }
+
+        // Poll this group's items from the device at the update rate; raise DataChanged on change.
+        var timer = new Timer(_ => _ = _pump.Run(() => PollItems(itemIds)), null, 100, Math.Max(100, updateRateMs));
+        _timers.Add(timer);
+    });
+
+    private void PollItems(string[] itemIds)
+    {
+        foreach (var id in itemIds)
+        {
+            if (!_items.TryGetValue(id, out var item)) continue;
+            try
+            {
+                var (val, qual, ts) = ReadItem(item);
+                if (_last.TryGetValue(id, out var prev) && Equals(prev.v, val) && prev.q == qual) continue;
+                _last[id] = (val, qual);
+                DataChanged?.Invoke(this, new OpcDaItemUpdate(id, val, qual, ts));
+            }
+            catch (Exception ex) { _log.LogWarning(ex, "OPC DA read failed for {Item}", id); }
+        }
+    }
+
+    public Task<IReadOnlyList<OpcDaItemUpdate>> ReadAsync(string[] itemIds, CancellationToken ct) => _pump.Run(() =>
+    {
+        EnsureAdhoc(itemIds);
+        var list = new List<OpcDaItemUpdate>(itemIds.Length);
+        foreach (var id in itemIds)
+        {
+            if (!_items.TryGetValue(id, out var item)) continue;
+            var (val, qual, ts) = ReadItem(item);
+            list.Add(new OpcDaItemUpdate(id, val, qual, ts));
+        }
+        return (IReadOnlyList<OpcDaItemUpdate>)list;
+    });
+
+    private void EnsureAdhoc(string[] itemIds)
+    {
+        var missing = itemIds.Where(i => !_items.ContainsKey(i)).ToArray();
+        if (missing.Length == 0) return;
+        if (_adhocGroup is null)
+        {
+            var groups = Get(_server!, "OPCGroups");
+            _adhocGroup = Inv(groups!, "Add", "CCS_Adhoc")!;
+            Set(_adhocGroup, "IsActive", true);
+            Set(_adhocGroup, "IsSubscribed", false);
+        }
+        var items = Get(_adhocGroup, "OPCItems")!;
+        foreach (var id in missing)
+        {
+            try { _items[id] = Inv(items, "AddItem", id, ++_handleSeq)!; }
+            catch (Exception ex) { _log.LogWarning(ex, "OPC DA adhoc AddItem failed for {Item}", id); }
+        }
+    }
+
+    // OPCItem.Read(Source, [out]Value, [out]Quality, [out]TimeStamp); Source 1=cache, 2=device.
+    private static (object? val, short qual, DateTimeOffset ts) ReadItem(object item)
+    {
+        object?[] args = { 2, null, null, null };
+        var pm = new ParameterModifier(4); pm[1] = pm[2] = pm[3] = true;
+        item.GetType().InvokeMember("Read", BindingFlags.InvokeMethod, null, item, args, new[] { pm }, null, null);
+        var val = args[1];
+        short qual = args[2] is null ? (short)0 : Convert.ToInt16(args[2]);
+        var ts = args[3] is DateTime dt
+            ? new DateTimeOffset(DateTime.SpecifyKind(dt, DateTimeKind.Utc))
+            : DateTimeOffset.UtcNow;
+        return (val, qual, ts);
+    }
+
+    /// <summary>OPCItem.Write(value) on the STA thread.</summary>
+    public Task WriteAsync(string itemId, object? value, CancellationToken ct) => _pump.Run(() =>
+    {
+        EnsureAdhoc(new[] { itemId });
+        if (!_items.TryGetValue(itemId, out var item))
+            throw new InvalidOperationException($"OPC DA item '{itemId}' could not be added for write.");
+        Inv(item, "Write", value);
+    });
+
+    public Task<bool> IsConnectedAsync(CancellationToken ct) => _pump.Run(() =>
+    {
+        if (_server is null) return false;
+        try { var state = Get(_server, "ServerState"); return state is not null && Convert.ToInt32(state) == 1; /*OPCRunning*/ }
+        catch { return false; }
+    });
+
+    public Task DisconnectAsync(CancellationToken ct) => _pump.Run(() =>
+    {
+        foreach (var t in _timers) t.Dispose();
+        _timers.Clear();
+        try { if (_server is not null) Inv(_server, "Disconnect"); } catch { /* best effort */ }
+        _server = null; _items.Clear(); _adhocGroup = null;
+    }).ContinueWith(_ => { _pump.Dispose(); }, ct);
+
+    // ---- reflection helpers for late-bound COM ----
+    private static object? Inv(object target, string name, params object?[] args)
+        => target.GetType().InvokeMember(name, BindingFlags.InvokeMethod, null, target, args);
+    private static object? Get(object target, string name)
+        => target.GetType().InvokeMember(name, BindingFlags.GetProperty, null, target, null);
+    private static void Set(object target, string name, object? value)
+        => target.GetType().InvokeMember(name, BindingFlags.SetProperty, null, target, new[] { value });
+
+    /// <summary>Dedicated STA thread that serialises all COM interaction.</summary>
+    private sealed class StaPump : IDisposable
+    {
+        private readonly BlockingCollection<Action> _q = new();
+        private readonly Thread _thread;
+        public StaPump()
+        {
+            _thread = new Thread(Loop) { IsBackground = true, Name = "OpcDaSta" };
+            _thread.SetApartmentState(ApartmentState.STA);
+            _thread.Start();
+        }
+        private void Loop() { foreach (var job in _q.GetConsumingEnumerable()) { try { job(); } catch { } } }
+
+        public Task Run(Action action)
+        {
+            var tcs = new TaskCompletionSource();
+            _q.Add(() => { try { action(); tcs.SetResult(); } catch (Exception ex) { tcs.SetException(ex); } });
+            return tcs.Task;
+        }
+        public Task<T> Run<T>(Func<T> func)
+        {
+            var tcs = new TaskCompletionSource<T>();
+            _q.Add(() => { try { tcs.SetResult(func()); } catch (Exception ex) { tcs.SetException(ex); } });
+            return tcs.Task;
+        }
+        public void Dispose() { _q.CompleteAdding(); }
+    }
+}

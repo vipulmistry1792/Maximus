@@ -1,0 +1,13 @@
+@{
+    ViewData["Title"] = "Access Denied";
+}
+<div style="max-width:480px; margin:20px auto; width:100%;">
+    <div class="card" style="padding:32px; border-top:4px solid var(--err); text-align:center;">
+        <div style="width:46px;height:46px;margin:0 auto 14px;border-radius:12px;background:var(--err-bg);color:var(--err);display:flex;align-items:center;justify-content:center;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+        </div>
+        <h1 style="margin:0 0 6px; font-size:20px; color:var(--err);">Access Denied (403)</h1>
+        <p class="lead" style="margin-bottom:20px;">Your account role does not have the required permission to perform this operation.</p>
+        <a class="btn btn-secondary" asp-controller="Home" asp-action="Index">Return to Dashboard</a>
+    </div>
+</div>

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- OPC DA uses COM interop (Windows only). Simulation + UA are cross-platform. -->
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- OPC UA reference stack (OPC Foundation) -->
+    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Client" Version="1.5.374.158" />
+    <PackageReference Include="S7netplus" Version="0.20.0" />
+    <!-- Native Siemens S7 (ISO-on-TCP / RFC1006); pure-managed, no native deps -->
+    <PackageReference Include="Sharp7" Version="1.1.84" />
+    <PackageReference Include="TitaniumAS.Opc.Client.NetCore" Version="1.0.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Maximus.Application\Maximus.Application.csproj" />
+    <ProjectReference Include="..\Maximus.Infrastructure\Maximus.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

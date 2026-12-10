@@ -1,0 +1,36 @@
+@{
+    ViewData["Title"] = "Configuration Snapshot Export / Import";
+}
+
+<div class="actions">
+    <div>
+        <h1>Configuration Snapshot (Clone / Rollout)</h1>
+        <p class="lead" style="margin-bottom:0">Export or import your entire plant configuration (Servers, Devices, Tags, Mappings@(ViewBag.EmsEnabled == true ? ", MeterMaster, ShiftMaster" : "")) as a single portable JSON package.</p>
+    </div>
+</div>
+
+<div class="grid" style="margin-bottom:16px">
+    <div class="stat"><div class="n">@ViewBag.ServerCount</div><div class="l">Servers</div></div>
+    <div class="stat"><div class="n">@ViewBag.TagCount</div><div class="l">Tags</div></div>
+    <div class="stat"><div class="n">@ViewBag.MappingCount</div><div class="l">Data Mappings</div></div>
+    <div class="stat"><div class="n">@ViewBag.PostActionCount</div><div class="l">Post Actions</div></div>
+</div>
+
+<div class="row">
+    <div class="card">
+        <h2 style="margin-top:0">Export Configuration Snapshot</h2>
+        <p class="hint">Downloads a complete JSON backup for commissioning another PC or archiving before changes.</p>
+        <a asp-action="Export" class="btn btn-primary">Download Snapshot (.json)</a>
+    </div>
+
+    <div class="card">
+        <h2 style="margin-top:0">Import Configuration Snapshot</h2>
+        <p class="hint">Safely adds missing servers, devices, tags, mappings, and master records in a single atomic transaction.</p>
+        <form asp-action="Import" method="post" enctype="multipart/form-data">
+            @Html.AntiForgeryToken()
+            <input type="file" name="snapshotFile" accept=".json" required style="margin-bottom:10px" />
+            <br />
+            <button type="submit" class="btn btn-primary">Import Snapshot</button>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,90 @@
+@model List<ReportTemplate>
+@{
+    ViewData["Title"] = "Report Templates";
+}
+
+<div class="actions">
+    <div>
+        <h1>Dynamic Report Templates Studio</h1>
+        <p class="lead">Design and manage 21 CFR Part 11 compliant report layouts, sections, custom process tables, charts, and electronic sign-off stages without code changes.</p>
+    </div>
+    <div>
+        <a class="btn btn-primary" asp-action="Create">Create New Template</a>
+    </div>
+</div>
+
+<div class="table-responsive">
+<table>
+    <thead>
+    <tr>
+        <th>Template Key</th>
+        <th>Template Name</th>
+        <th>Target Equipment</th>
+        <th>Recipe Type</th>
+        <th>Status</th>
+        <th>Rev</th>
+        <th>Sections</th>
+        <th>Charts</th>
+        <th>Sign-off Steps</th>
+        <th></th>
+    </tr>
+    </thead>
+    <tbody>
+    @foreach (var t in Model)
+    {
+        <tr>
+            <td><strong>@t.TemplateKey</strong></td>
+            <td>@t.Name</td>
+            <td>
+                @if (t.EquipmentProfile != null)
+                {
+                    <span class="badge on">@t.EquipmentProfile.Name</span>
+                }
+                else
+                {
+                    <span class="muted">All Equipment</span>
+                }
+            </td>
+            <td>@t.RecipeType</td>
+            <td>
+                @{
+                    var badgeClass = t.Status switch
+                    {
+                        "Approved" => "on",
+                        "UnderReview" => "dev",
+                        _ => "off"
+                    };
+                }
+                <span class="badge @badgeClass">@t.Status</span>
+            </td>
+            <td>r@(t.Revision)</td>
+            <td>@t.Sections.Count</td>
+            <td>@t.Charts.Count</td>
+            <td>
+                @if (t.SignatureWorkflows.Count > 0)
+                {
+                    <span>@t.SignatureWorkflows.Count-Tier</span>
+                }
+                else
+                {
+                    <span class="muted">Default 3-Tier</span>
+                }
+            </td>
+            <td>
+                <a class="btn btn-primary btn-sm" asp-action="Preview" asp-route-id="@t.Id" style="background:#0284c7; border-color:#0284c7;">🎨 Graphic Preview</a>
+                <a class="btn btn-secondary btn-sm" asp-action="Edit" asp-route-id="@t.Id">Edit Layout</a>
+                <form class="inline" asp-action="Clone" asp-route-id="@t.Id" method="post" style="display:inline-block;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="newKey" value="@(t.TemplateKey)-COPY" />
+                    <button class="btn btn-secondary btn-sm" type="submit" title="Clone template layout">Clone</button>
+                </form>
+            </td>
+        </tr>
+    }
+    @if (!Model.Any())
+    {
+        <tr><td colspan="10" class="muted" style="text-align:center;padding:24px;">No dynamic report templates configured yet.</td></tr>
+    }
+    </tbody>
+</table>
+</div>

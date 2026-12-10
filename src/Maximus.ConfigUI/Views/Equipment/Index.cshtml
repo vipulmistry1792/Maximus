@@ -1,0 +1,99 @@
+@model List<EquipmentProfile>
+@{
+    ViewData["Title"] = "Equipment & Sites";
+    var sites = ViewBag.Sites as List<SiteConfiguration> ?? new();
+}
+
+<div class="actions">
+    <div>
+        <h1>Global Pharma Equipment &amp; Sites</h1>
+        <p class="lead">Manage equipment profiles (CCS Roller Compactors, Tablet Presses, Fluid Bed Dryers, Blenders) and enterprise plant sites.</p>
+    </div>
+    <div>
+        <a class="btn btn-secondary" asp-action="CreateSite">Add Site</a>
+        <a class="btn btn-primary" asp-action="Create">Add Equipment Profile</a>
+    </div>
+</div>
+
+<h2 style="margin-top: 1.5rem;">Registered Sites &amp; Facilities</h2>
+<div class="table-responsive">
+<table>
+    <thead>
+    <tr>
+        <th>Site Code</th>
+        <th>Company Name</th>
+        <th>Site Name</th>
+        <th>Facility Code</th>
+        <th>TimeZone (21 CFR Part 11)</th>
+        <th>Date / Time Format</th>
+        <th>Status</th>
+        <th></th>
+    </tr>
+    </thead>
+    <tbody>
+    @foreach (var s in sites)
+    {
+        <tr>
+            <td><strong>@s.SiteCode</strong></td>
+            <td>@s.CompanyName</td>
+            <td>@s.SiteName</td>
+            <td>@(s.FacilityCode ?? "—")</td>
+            <td><span class="badge on">@s.TimeZoneId</span></td>
+            <td class="muted">@s.DateFormat @s.TimeFormat</td>
+            <td><span class="badge @(s.IsActive ? "on" : "off")">@(s.IsActive ? "Active" : "Inactive")</span></td>
+            <td>
+                <a class="btn btn-secondary btn-sm" asp-action="EditSite" asp-route-id="@s.Id">Edit</a>
+            </td>
+        </tr>
+    }
+    @if (!sites.Any())
+    {
+        <tr><td colspan="8" class="muted" style="text-align:center;padding:24px;">No sites registered yet.</td></tr>
+    }
+    </tbody>
+</table>
+</div>
+
+<h2 style="margin-top: 2rem;">Equipment Profiles &amp; Archetypes</h2>
+<div class="table-responsive">
+<table>
+    <thead>
+    <tr>
+        <th>Code</th>
+        <th>Equipment Name</th>
+        <th>Category</th>
+        <th>Model / Serial / Asset ID</th>
+        <th>Site</th>
+        <th>Default Report Template</th>
+        <th>Telemetry Table</th>
+        <th>Status</th>
+        <th></th>
+    </tr>
+    </thead>
+    <tbody>
+    @foreach (var e in Model)
+    {
+        <tr>
+            <td><strong>@e.EquipmentCode</strong></td>
+            <td>@e.Name</td>
+            <td><span class="badge on">@e.Category</span></td>
+            <td>
+                <div>@(e.Model ?? "—") / @(e.SerialNumber ?? "—")</div>
+                <div class="muted">Asset: @(e.AssetId ?? "—")</div>
+            </td>
+            <td>@(e.SiteConfiguration?.SiteName ?? "—")</td>
+            <td><code>@(e.DefaultTemplateKey ?? "CCS-STANDARD")</code></td>
+            <td><code>@e.ProcessLogTableName</code></td>
+            <td><span class="badge @(e.IsActive ? "on" : "off")">@(e.IsActive ? "Active" : "Inactive")</span></td>
+            <td>
+                <a class="btn btn-secondary btn-sm" asp-action="Edit" asp-route-id="@e.Id">Edit</a>
+            </td>
+        </tr>
+    }
+    @if (!Model.Any())
+    {
+        <tr><td colspan="9" class="muted" style="text-align:center;padding:24px;">No equipment profiles configured yet.</td></tr>
+    }
+    </tbody>
+</table>
+</div>

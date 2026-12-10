@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Maximus — Complete User Manual (English / हिन्दी / ગુજરાતી)</title>
+<style>
+  :root {
+    --navy: #0f172a;
+    --slate: #334155;
+    --muted: #64748b;
+    --accent: #2563eb;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --line: #e2e8f0;
+    --ok: #15803d;
+    --warn: #b45309;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", "Noto Sans Gujarati", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--navy);
+    display: flex;
+    min-height: 100vh;
+  }
+  aside {
+    width: 290px;
+    background: var(--navy);
+    color: #e2e8f0;
+    padding: 18px 14px;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    overflow-y: auto;
+  }
+  aside .brand { font-size: 18px; font-weight: 800; color: #fff; margin-bottom: 4px; }
+  aside .sub { font-size: 12px; color: #94a3b8; margin-bottom: 14px; }
+  aside input {
+    width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #334155;
+    background: #1e293b; color: #fff; margin-bottom: 12px; font-size: 13px;
+  }
+  aside nav a {
+    display: block; padding: 7px 10px; color: #cbd5e1; text-decoration: none;
+    border-radius: 6px; font-size: 13px; margin-bottom: 3px;
+  }
+  aside nav a:hover, aside nav a.active { background: #2563eb; color: #fff; }
+  main {
+    margin-left: 290px;
+    flex: 1;
+    padding: 20px 32px 60px;
+    max-width: 1180px;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(248, 250, 252, 0.96);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 0;
+    margin-bottom: 20px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  }
+  .lang-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .lang-btn {
+    padding: 7px 14px; border-radius: 6px; border: 1px solid var(--line);
+    background: #fff; cursor: pointer; font-weight: 600; font-size: 13px; color: var(--slate);
+  }
+  .lang-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .print-btn {
+    padding: 7px 14px; border-radius: 6px; border: 1px solid var(--navy);
+    background: var(--navy); color: #fff; cursor: pointer; font-weight: 600; font-size: 13px;
+  }
+  section.card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 22px 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+  }
+  h1 { font-size: 24px; margin: 0 0 6px; color: var(--navy); }
+  h2 { font-size: 19px; margin: 0 0 12px; color: var(--navy); border-bottom: 2px solid var(--line); padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 16px 0 8px; color: var(--accent); }
+  p, li { line-height: 1.6; font-size: 14px; color: var(--slate); }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; font-weight: 700; color: var(--navy); }
+  code { background: #f1f5f9; padding: 2px 5px; border-radius: 4px; font-size: 12px; color: #0f172a; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .badge.ok { background: #dcfce7; color: var(--ok); }
+  .badge.warn { background: #fef3c7; color: var(--warn); }
+  .lang-en, .lang-hi, .lang-gu { display: none; }
+  body[data-lang="en"] .lang-en { display: block; }
+  body[data-lang="hi"] .lang-hi { display: block; }
+  body[data-lang="gu"] .lang-gu { display: block; }
+  body[data-lang="en"] span.lang-en, body[data-lang="hi"] span.lang-hi, body[data-lang="gu"] span.lang-gu { display: inline; }
+  @media (max-width: 900px) {
+    aside { position: static; width: 100%; height: auto; }
+    main { margin-left: 0; padding: 16px; }
+  }
+  @media print {
+    aside, .topbar { display: none !important; }
+    main { margin-left: 0; max-width: 100%; padding: 0; }
+    section.card { break-inside: avoid; box-shadow: none; }
+  }
+</style>
+</head>
+<body data-lang="en">
+
+<aside>
+  <div class="brand">Maximus</div>
+  <div class="sub">
+    <span class="lang-en">Complete Software User Manual</span>
+    <span class="lang-hi">संपूर्ण सॉफ्टवेयर उपयोगकर्ता पुस्तिका</span>
+    <span class="lang-gu">સંપૂર્ણ સોફ્ટવેર યુઝર મેન્યુઅલ</span>
+  </div>
+  <input type="text" id="tocSearch" placeholder="Search / खोजें / શોધો..." oninput="filterSections(this.value)" />
+  <nav id="tocNav">
+    <a href="#sec-intro"><span class="lang-en">1. Introduction &amp; Overview</span><span class="lang-hi">1. परिचय और अवलोकन</span><span class="lang-gu">1. પરિચય અને ઝાંખી</span></a>
+    <a href="#sec-arch"><span class="lang-en">2. Architecture &amp; 20 Sub-Projects</span><span class="lang-hi">2. आर्किटेक्चर और 20 सब-प्रोजेक्ट</span><span class="lang-gu">2. આર્કિટેક્ચર અને 20 સબ-પ્રોજેક્ટ</span></a>
+    <a href="#sec-configui"><span class="lang-en">3. ConfigUI Screen-by-Screen</span><span class="lang-hi">3. ConfigUI स्क्रीन गाइड</span><span class="lang-gu">3. ConfigUI સ્ક્રીન-બાય-સ્ક્રીન</span></a>
+    <a href="#sec-mapping"><span class="lang-en">4. Data Mapping &amp; Post Actions</span><span class="lang-hi">4. डेटा मैपिंग और पोस्ट एक्शन</span><span class="lang-gu">4. ડેટા મેપિંગ અને પોસ્ટ એક્શન</span></a>
+    <a href="#sec-ems"><span class="lang-en">5. Energy Management (EMS)</span><span class="lang-hi">5. ऊर्जा प्रबंधन (EMS)</span><span class="lang-gu">5. એનર્જી મેનેજમેન્ટ (EMS)</span></a>
+    <a href="#sec-reporting"><span class="lang-en">6. WinCC &amp; Desktop Reporting</span><span class="lang-hi">6. WinCC और डेस्कटॉप रिपोर्टिंग</span><span class="lang-gu">6. WinCC અને ડેસ્કટોપ રિપોર્ટિંગ</span></a>
+    <a href="#sec-auth"><span class="lang-en">7. Security &amp; 21 CFR Part 11</span><span class="lang-hi">7. सुरक्षा और 21 CFR Part 11</span><span class="lang-gu">7. સુરક્ષા અને 21 CFR Part 11</span></a>
+    <a href="#sec-roles"><span class="lang-en">8. User Roles &amp; Permissions</span><span class="lang-hi">8. उपयोगकर्ता भूमिकाएं और अधिकार</span><span class="lang-gu">8. યુઝર રોલ્સ અને પરવાનગીઓ</span></a>
+    <a href="#sec-workflows"><span class="lang-en">9. Step-by-Step Workflows</span><span class="lang-hi">9. चरण-दर-चरण कार्यप्रणाली</span><span class="lang-gu">9. સ્ટેપ-બાય-સ્ટેપ વર્કફ્લો</span></a>
+    <a href="#sec-troubleshoot"><span class="lang-en">10. Troubleshooting &amp; FAQ</span><span class="lang-hi">10. समस्या निवारण और FAQ</span><span class="lang-gu">10. સમસ્યા નિવારણ અને FAQ</span></a>
+    <a href="#sec-training"><span class="lang-en">11. Beginner Training &amp; Glossary</span><span class="lang-hi">11. शुरुआती प्रशिक्षण और शब्दावली</span><span class="lang-gu">11. પ્રારંભિક તાલીમ અને શબ્દકોશ</span></a>
+    <a href="#sec-security"><span class="lang-en">12. Enterprise Security &amp; Hardening</span><span class="lang-hi">12. एंटरप्राइज़ सुरक्षा और हार्डनिंग</span><span class="lang-gu">12. એન્ટરપ્રાઇઝ સુરક્ષા અને હાર્ડનિંગ</span></a>
+    <a href="#sec-protocols"><span class="lang-en">13. In-Depth Protocol &amp; Field Reference</span><span class="lang-hi">13. प्रोटोकॉल और फ़ील्ड संदर्भ गाइड</span><span class="lang-gu">13. પ્રોટોકોલ અને ફીલ્ડ રેફરન્સ ગાઇડ</span></a>
+    <a href="#sec-playbooks"><span class="lang-en">14. Click-by-Click Step-by-Step Playbooks</span><span class="lang-hi">14. क्लिक-बाय-क्लिक उपयोग गाइड</span><span class="lang-gu">14. ક્લિક-બાય-ક્લિક ઉપયોગ ગાઇડ</span></a>
+  </nav>
+</aside>
+
+<main>
+  <div class="topbar">
+    <div>
+      <strong>Maximus User Manual</strong>
+      <span class="badge ok">Offline HTML Edition</span>
+    </div>
+    <div class="lang-group">
+      <button type="button" class="lang-btn active" id="btn-en" onclick="setLang('en')">English</button>
+      <button type="button" class="lang-btn" id="btn-hi" onclick="setLang('hi')">हिन्दी (Hindi)</button>
+      <button type="button" class="lang-btn" id="btn-gu" onclick="setLang('gu')">ગુજરાતી (Gujarati)</button>
+      <button type="button" class="print-btn" onclick="window.print()">Print / Save PDF</button>
+    </div>
+  </div>
+
+  <!-- 1. INTRODUCTION -->
+  <section class="card" id="sec-intro">
+    <h2>
+      <span class="lang-en">1. Software Introduction &amp; Overview</span>
+      <span class="lang-hi">1. सॉफ्टवेयर परिचय और अवलोकन</span>
+      <span class="lang-gu">1. સોફ્ટવેર પરિચય અને ઝાંખી</span>
+    </h2>
+    <div class="lang-en">
+      <p><strong>Maximus</strong> is an enterprise industrial data acquisition, historian, controlled reporting, and 21 CFR Part 11 user security platform. It connects PLCs and meters across <strong>9 protocols</strong> (Siemens S7, OPC UA, OPC DA, Modbus TCP, Modbus RTU / RTU-over-TCP, EtherNet/IP, MQTT, BACnet/IP, Simulation) to SQL Server.</p>
+      <ul>
+        <li><strong>24/7 Data Collector (<code>Maximus.Worker</code>):</strong> Reads machine tags, buffers offline data (Store-and-Forward), writes batch &amp; interval tables, and resets PLC handshake bits.</li>
+        <li><strong>Web Configuration Portal (<code>Maximus.ConfigUI</code>):</strong> Browser UI to configure servers, tags, WinCC TXT/XLSX imports, live monitor, data mappings, snapshots, and Energy EMS.</li>
+        <li><strong>Controlled Reporting (<code>Maximus.Reporting.WinCC</code> / <code>BlenderWinCC</code> / <code>Desktop</code>):</strong> Batch, Alarm, and Audit reports with Machine Serial Number, E-Signature sign-off, and PDF/Excel export.</li>
+        <li><strong>21 CFR Part 11 Auth (<code>Maximus.Auth.Wpf</code> / <code>WinCC</code>):</strong> Password policy, lockout, sessions, permissions, and security audit trail.</li>
+      </ul>
+    </div>
+    <div class="lang-hi">
+      <p><strong>Maximus</strong> एक एंटरप्राइज़ औद्योगिक डेटा अधिग्रहण, हिस्टोरियन, रिपोर्टिंग और 21 CFR Part 11 सुरक्षा प्लेटफ़ॉर्म है। यह <strong>9 प्रोटोकॉल</strong> (Siemens S7, OPC UA, OPC DA, Modbus TCP, Modbus RTU / RTU-over-TCP, EtherNet/IP, MQTT, BACnet/IP, Simulation) से डेटा लेकर SQL Server में सुरक्षित करता है।</p>
+      <ul>
+        <li><strong>24/7 डेटा कलेक्टर (<code>Maximus.Worker</code>):</strong> मशीन टैग पढ़ता है, SQL बंद होने पर Store-and-Forward में डेटा बचाता है, और बैच/एनर्जी रिकॉर्ड लिखता है।</li>
+        <li><strong>वेब कॉन्फ़िगरेशन पोर्टल (<code>Maximus.ConfigUI</code>):</strong> सर्वर, टैग, WinCC TXT/XLSX इम्पोर्ट, Live Monitor, डेटा मैपिंग, स्नैपशॉट और Energy EMS सेट करने का आसान वेब पोर्टल।</li>
+        <li><strong>रिपोर्टिंग सूट (<code>Maximus.Reporting.WinCC</code> / <code>Desktop</code>):</strong> बैच, अलार्म और ऑडिट रिपोर्ट (Machine Serial Number, E-Signature और PDF/Excel एक्सपोर्ट के साथ)।</li>
+        <li><strong>21 CFR Part 11 प्रमाणीकरण (<code>Maximus.Auth</code>):</strong> पासवर्ड नीति, लॉकआउट, सत्र प्रबंधन और ऑडिट ट्रेल।</li>
+      </ul>
+    </div>
+    <div class="lang-gu">
+      <p><strong>Maximus</strong> એ એક એન્ટરપ્રાઇઝ ઇન્ડસ્ટ્રિયલ ડેટા એક્વિઝિશન, હિસ્ટોરિયન, રિપોર્ટિંગ અને 21 CFR Part 11 યુઝર સિક્યુરિટી પ્લેટફોર્મ છે. તે <strong>9 પ્રોટોકોલ</strong> (Siemens S7, OPC UA, OPC DA, Modbus TCP, Modbus RTU / RTU-over-TCP, EtherNet/IP, MQTT, BACnet/IP, Simulation) ને SQL Server સાથે જોડે છે.</p>
+      <ul>
+        <li><strong>24/7 ડેટા કલેક્ટર (<code>Maximus.Worker</code>):</strong> PLC અને મીટર ટેગ વાંચે છે, Store-and-Forward દ્વારા ઓફલાઇન ડેટા સુરક્ષિત રાખે છે, અને બેચ/એનર્જી ટેબલમાં ડેટા લખે છે.</li>
+        <li><strong>વેબ કોન્ફિગરેશન પોર્ટલ (<code>Maximus.ConfigUI</code>):</strong> સર્વર, ટેગ, WinCC TXT/XLSX ઇમ્પોર્ટ, Live Monitor, ડેટા મેપિંગ, સ્નેપશોટ અને Energy EMS મેનેજ કરવા માટેનું સરળ વેબ પોર્ટલ.</li>
+        <li><strong>રિપોર્ટિંગ સ્યુટ (<code>Maximus.Reporting.WinCC</code> / <code>Desktop</code>):</strong> બેચ, એલાર્મ અને ઓડિટ રિપોર્ટ્સ (Machine Serial Number, E-Signature અને PDF/Excel એક્સપોર્ટ સાથે).</li>
+        <li><strong>21 CFR Part 11 ઓથેન્ટિકેશન (<code>Maximus.Auth</code>):</strong> પાસવર્ડ પોલિસી, લોકઆઉટ, સેશન અને ઓડિટ ટ્રેલ.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 2. ARCHITECTURE & SUBPROJECTS -->
+  <section class="card" id="sec-arch">
+    <h2>
+      <span class="lang-en">2. Complete Architecture &amp; All 20 Sub-Projects</span>
+      <span class="lang-hi">2. संपूर्ण आर्किटेक्चर और सभी 20 सब-प्रोजेक्ट</span>
+      <span class="lang-gu">2. સંપૂર્ણ આર્કિટેક્ચર અને તમામ 20 સબ-પ્રોજેક્ટ</span>
+    </h2>
+    <div style="display:grid;gap:14px;margin:12px 0 18px 0;">
+      <figure style="margin:0;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;">
+        <img src="../images/ccs_system_architecture.jpg" alt="Maximus Enterprise Industrial Architecture" style="width:100%;height:auto;border-radius:6px;display:block;" />
+        <figcaption style="font-size:12px;color:#475569;margin-top:6px;">
+          <span class="lang-en">Figure 1: Complete 4-Zone System Architecture (OT Devices → Maximus.Worker → Multi-DB → ConfigUI / Reporting / 21 CFR Part 11 Auth)</span>
+          <span class="lang-hi">चित्र 1: संपूर्ण 4-ज़ोन सिस्टम आर्किटेक्चर (OT डिवाइस → Maximus.Worker → मल्टी-DB → ConfigUI / रिपोर्टिंग / 21 CFR Part 11 सुरक्षा)</span>
+          <span class="lang-gu">આકૃતિ 1: સંપૂર્ણ 4-ઝોન સિસ્ટમ આર્કિટેક્ચર (OT ડિવાઇસ → Maximus.Worker → મલ્ટી-DB → ConfigUI / રિપોર્ટિંગ / 21 CFR Part 11 સુરક્ષા)</span>
+        </figcaption>
+      </figure>
+      <figure style="margin:0;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;">
+        <img src="../images/ccs_data_flow_pipeline.jpg" alt="Maximus Real-Time Data Flow and Security Pipeline" style="width:100%;height:auto;border-radius:6px;display:block;" />
+        <figcaption style="font-size:12px;color:#475569;margin-top:6px;">
+          <span class="lang-en">Figure 2: Real-Time 5-Stage Data Flow, Store-and-Forward Fallback &amp; Industrial Write Authorization Gateway</span>
+          <span class="lang-hi">चित्र 2: रीयल-टाइम 5-चरणीय डेटा फ्लो, स्टोर-एंड-फॉरवर्ड और इंडस्ट्रियल राइट गेटवे</span>
+          <span class="lang-gu">આકૃતિ 2: રીઅલ-ટાઇમ 5-તબક્કાનો ડેટા ફ્લો, સ્ટોર-એન્ડ-ફોરવર્ડ અને ઇન્ડસ્ટ્રિયલ રાઇટ ગેટવે</span>
+        </figcaption>
+      </figure>
+    </div>
+    <div style="background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #0284c7;border-radius:8px;padding:12px 14px;margin-bottom:14px;">
+      <strong>
+        <span class="lang-en">Multi-Database Support (Users &amp; Developers):</span>
+        <span class="lang-hi">मल्टी-डेटाबेस सपोर्ट (यूज़र और डेवलपर गाइड):</span>
+        <span class="lang-gu">મલ્ટી-ડેટાબેઝ સપોર્ટ (યુઝર અને ડેવલપર ગાઇડ):</span>
+      </strong>
+      <p style="margin:6px 0 0 0;">
+        <span class="lang-en">Set <code>Ccs:Database:Provider</code> in <code>appsettings.json</code> to <code>SqlServer</code>, <code>PostgreSql</code>, <code>MySql</code>, <code>Oracle</code>, or <code>Sqlite</code>. <code>DatabaseSchemaHealer</code>, <code>TargetTableProvisioner</code>, <code>DynamicMappingSink</code>, <code>SqlWorkerLeaseCoordinator</code>, and <code>EnergyAnalyticsService</code> automatically adapt DDL, identifier quoting, and bind parameters. Developers must always wrap manual multi-step transactions in <code>CreateExecutionStrategy().ExecuteAsync(...)</code>.</span>
+        <span class="lang-hi"><code>appsettings.json</code> में <code>Ccs:Database:Provider</code> को <code>SqlServer</code>, <code>PostgreSql</code>, <code>MySql</code>, <code>Oracle</code>, या <code>Sqlite</code> पर सेट करें। सिस्टम स्वचालित रूप से टेबल, कॉलम और क्वेरी को आपके चुने हुए डेटाबेस के अनुसार चलाता है।</span>
+        <span class="lang-gu"><code>appsettings.json</code> માં <code>Ccs:Database:Provider</code> ને <code>SqlServer</code>, <code>PostgreSql</code>, <code>MySql</code>, <code>Oracle</code>, અથવા <code>Sqlite</code> પર સેટ કરો. સિસ્ટમ આપમેળે તમારા પસંદ કરેલા ડેટાબેઝ મુજબ ટેબલ અને ક્વેરી ચલાવે છે.</span>
+      </p>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Sub-Project</th>
+          <th>Framework</th>
+          <th>
+            <span class="lang-en">Purpose &amp; Responsibilities</span>
+            <span class="lang-hi">उद्देश्य और कार्य</span>
+            <span class="lang-gu">હેતુ અને જવાબદારીઓ</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>Maximus.Core</code></td><td>.NET 8</td><td>Domain entities (<code>TagWriteMapping</code>, <code>MeterMaster</code>, <code>ShiftMaster</code>), RBAC contracts (<code>CcsRoles</code>, <code>CcsPermissions</code>).</td></tr>
+        <tr><td><code>Maximus.Configuration</code></td><td>.NET 8</td><td><code>CcsOptions</code>, <code>ServiceOptions</code> (<code>EnableEnergyManagement</code>, <code>EnableLeaderElection</code>), <code>DatabaseOptions</code>, <code>PipelineOptions</code>.</td></tr>
+        <tr><td><code>Maximus.Application</code></td><td>.NET 8</td><td><code>BatchDispatcher</code>, <code>AlarmEvaluator</code>, <code>AuditService</code>, <code>ReportService</code>.</td></tr>
+        <tr><td><code>Maximus.Infrastructure</code></td><td>.NET 8</td><td><code>BackgroundTaskQueue</code>, Polly retries, RBAC &amp; industrial write authorization, DPAPI secrets, cert validation.</td></tr>
+        <tr><td><code>Maximus.Infrastructure.Csv</code> / <code>Logging</code></td><td>.NET 8 Win</td><td>CSV tag logger (formula-injection safe) and Serilog structured logging with secret redaction.</td></tr>
+        <tr><td><code>Maximus.Infrastructure.Opc</code></td><td>.NET 8 Win</td><td><code>OpcConnectionManager</code> + 9 OT protocol drivers, deadband, zero-downtime diff reload, live snapshot cache.</td></tr>
+        <tr><td><code>Maximus.Infrastructure.Sql</code></td><td>.NET 8</td><td><code>CcsDbContext</code>, <code>DynamicMappingSink</code>, <code>TargetTableProvisioner</code>, <code>DatabaseSchemaHealer</code>, <code>StoreForwardStore</code>, <code>SqlWorkerLeaseCoordinator</code>.</td></tr>
+        <tr><td><code>Maximus.Licensing</code> / <code>Notifications</code></td><td>.NET 8</td><td>Ed25519 license verification and alert notification hub (<code>INotificationService</code>).</td></tr>
+        <tr><td><code>Maximus.Services</code> / <code>Maximus.Worker</code></td><td>.NET 8 Win</td><td>24/7 Windows Service hosting OPC collector, queue writer, store-and-forward, config watcher, HA lease, EMS alerts, and <code>/live/snapshot</code>.</td></tr>
+        <tr><td><code>Maximus.ConfigUI</code></td><td>.NET 8 MVC</td><td>Web Admin &amp; Engineering portal (16 controllers, 39 views).</td></tr>
+        <tr><td><code>Maximus.Reporting.WinCC</code> / <code>BlenderWinCC</code></td><td>.NET FW 4.8</td><td>WinCC Explorer COM/ActiveX controls (<code>CcsReportControl</code>), DevExpress 22.2 reports, 11-tab <code>IniConfigEditorForm</code>.</td></tr>
+        <tr><td><code>Maximus.Reporting.Desktop</code></td><td>.NET 8 WinForms</td><td>Standalone desktop Batch, Alarm, and Audit reporting application.</td></tr>
+        <tr><td><code>Maximus.Auth.Core</code> / <code>Infrastructure</code> / <code>Wpf</code> / <code>WinCC</code></td><td>.NET 8 / FW 4.8</td><td>21 CFR Part 11 user login, password policy, lockout, sessions, user/group admin, and audit trail viewer.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 3. CONFIGUI SCREEN BY SCREEN -->
+  <section class="card" id="sec-configui">
+    <h2>
+      <span class="lang-en">3. Maximus.ConfigUI — Screen-by-Screen Guide</span>
+      <span class="lang-hi">3. Maximus.ConfigUI — प्रत्येक स्क्रीन की जानकारी</span>
+      <span class="lang-gu">3. Maximus.ConfigUI — દરેક સ્ક્રીનની માહિતી</span>
+    </h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Screen / URL</th>
+          <th>
+            <span class="lang-en">Buttons, Fields &amp; Usage</span>
+            <span class="lang-hi">बटन, फ़ील्ड और उपयोग</span>
+            <span class="lang-gu">બટન, ફીલ્ડ અને ઉપયોગ</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Login / Setup</strong><br><code>/Account/Login</code></td><td>First-time setup creates Admin. Login uses Username + Password with brute-force rate limiting and lockout.</td></tr>
+        <tr><td><strong>Dashboard</strong><br><code>/Home/Index</code></td><td>Shows Server, Tag, Mapping, Alarm counts, Worker heartbeat, and 4-step Quick Start links.</td></tr>
+        <tr><td><strong>Live Monitor</strong><br><code>/LiveMonitor</code></td><td>Real-time <strong>SSE Live Stream</strong> (or 1s/2s/5s poll), <strong>Pause/Resume</strong>, <strong>Worker HA Role</strong> card, Device Online/Offline status cards, tag value search (press <code>/</code>), Quality filter, and <strong>Mapping Trigger Diagnostics</strong> table.</td></tr>
+        <tr><td><strong>Protocol &amp; Servers</strong><br><code>/Servers</code></td><td>Select protocol preset (S7, OPC UA, OPC DA, Modbus TCP/RTU, EtherNet/IP, MQTT, BACnet, Sim), set Endpoint URL, Poll Interval, Security/Credentials, click <strong>Test Connection</strong> and <strong>Save</strong>.</td></tr>
+        <tr><td><strong>Tags &amp; WinCC Import</strong><br><code>/Tags</code></td><td>Add/Edit tags, <strong>Import WinCC TXT/XLSX</strong> (parse connections &amp; tags -> Preview -> Commit), <strong>OPC Tag Browser</strong>, CSV Import/Export.</td></tr>
+        <tr><td><strong>Alarms</strong><br><code>/Alarms</code></td><td>Define HiHi/Hi/Lo/LoLo/Digital alarm rules and acknowledge active alarms in <code>/Alarms/Active</code>.</td></tr>
+        <tr><td><strong>Data Mapping</strong><br><code>/Mappings</code></td><td>Single Mapping, <strong>Batch Mapping Wizard</strong> (with Constant/Now, Multi-Condition Rules, Post Actions, RowGroup Bulk Edit, Dry-Run SQL Preview), and <strong>Validate</strong>.</td></tr>
+        <tr><td><strong>Post-Actions &amp; Write Failures</strong></td><td><code>/MappingPostActions</code> resets PLC trigger bits after SQL commit; <code>/WriteFailures</code> sets PLC fault bits if SQL write fails.</td></tr>
+        <tr><td><strong>Snapshot Clone</strong><br><code>/Snapshot</code></td><td><strong>Download Snapshot (.json)</strong> exports complete plant config; <strong>Import Snapshot</strong> clones it onto another PC atomically.</td></tr>
+        <tr><td><strong>Licensing &amp; Equipment</strong></td><td><code>/Licensing</code> activates signed <code>.lic</code> files; <code>/Equipment</code> &amp; <code>/Templates</code> manage site profiles and dynamic report layouts.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 4. DATA MAPPING -->
+  <section class="card" id="sec-mapping">
+    <h2>
+      <span class="lang-en">4. Data Mapping, Triggers, Multi-Conditions &amp; Post Actions</span>
+      <span class="lang-hi">4. डेटा मैपिंग, ट्रिगर, मल्टी-कंडीशन और पोस्ट एक्शन</span>
+      <span class="lang-gu">4. ડેટા મેપિંગ, ટ્રિગર, મલ્ટી-કન્ડિશન અને પોસ્ટ એક્શન</span>
+    </h2>
+    <div class="lang-en">
+      <ul>
+        <li><strong>Value Sources:</strong> <code>Tag</code> (live PLC/OPC tag), <code>Constant</code> (fixed literal e.g. <code>Pending</code>), or <code>Now</code> (current timestamp).</li>
+        <li><strong>Triggers:</strong> <code>OnInterval</code> (fixed ms or dynamic PLC tag in ms/sec/min), <code>OnTrigger</code> / <code>OnBatchEnd</code> (Rising/Falling/Both edges), and <code>OnChange</code> (post-deadband + optional Heartbeat write).</li>
+        <li><strong>Enterprise Multi-Condition Gate:</strong> Combine multiple rules with <code>AND</code> / <code>OR</code> using operators <code>==</code>, <code>!=</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>Between</code>, <code>In</code>, <code>NotIn</code>, plus <code>DwellMs</code>, <code>CooldownMs</code>, and <code>SuppressStartupEdge</code>.</li>
+        <li><strong>Scaling Example:</strong> To store milliseconds (e.g. <code>60000</code>) as seconds set <code>Scale = 0.001</code>; for minutes set <code>Scale = 0.000016666667</code>.</li>
+        <li><strong>All-in-One Batch Wizard (<code>/Mappings/Batch</code>):</strong> Load existing RowGroups for bulk editing, add Tags/Constants/Now, attach <strong>Step 4 Post Actions</strong> (e.g. <code>+ Reset Trigger Tag (0)</code>), and run <strong>Dry-Run / SQL Preview</strong> before saving.</li>
+      </ul>
+    </div>
+    <div class="lang-hi">
+      <ul>
+        <li><strong>वैल्यू स्रोत (SourceType):</strong> <code>Tag</code> (PLC टैग), <code>Constant</code> (निश्चित मान जैसे <code>Pending</code>), या <code>Now</code> (वर्तमान समय)।</li>
+        <li><strong>ट्रिगर प्रकार:</strong> <code>OnInterval</code> (निश्चित ms या PLC टैग से समय), <code>OnTrigger</code> / <code>OnBatchEnd</code> (Rising/Falling एज), और <code>OnChange</code> (Heartbeat के साथ)।</li>
+        <li><strong>मल्टी-कंडीशन नियम (AND/OR):</strong> <code>==</code>, <code>!=</code>, <code>&gt;</code>, <code>&lt;</code>, <code>Between</code>, <code>In</code> ऑपरेटर के साथ कई शर्तें जोड़ें, साथ ही <code>DwellMs</code>, <code>CooldownMs</code> और <code>SuppressStartupEdge</code> का उपयोग करें।</li>
+        <li><strong>मिलीसेकंड से सेकंड/मिनट:</strong> सेकंड के लिए <code>Scale = 0.001</code> और मिनट के लिए <code>Scale = 0.000016666667</code> सेट करें।</li>
+        <li><strong>बैच मैपिंग विज़ार्ड (<code>/Mappings/Batch</code>):</strong> एक ही जगह पर Tags, Constant, Now, Multi-Condition, <strong>Post Actions (Reset Trigger = 0)</strong> और <strong>Dry-Run SQL Preview</strong> का उपयोग करें।</li>
+      </ul>
+    </div>
+    <div class="lang-gu">
+      <ul>
+        <li><strong>વેલ્યુ સોર્સ (SourceType):</strong> <code>Tag</code> (PLC ટેગ), <code>Constant</code> (સ્થિર લખાણ જેમ કે <code>Pending</code>), અથવા <code>Now</code> (હાલનો સમય).</li>
+        <li><strong>ટ્રિગર મોડ:</strong> <code>OnInterval</code> (ચોક્કસ ms અથવા PLC ટેગ સમય), <code>OnTrigger</code> / <code>OnBatchEnd</code> (Rising/Falling એજ), અને <code>OnChange</code> (Heartbeat સાથે).</li>
+        <li><strong>મલ્ટી-કન્ડિશન નિયમો (AND/OR):</strong> <code>==</code>, <code>!=</code>, <code>&gt;</code>, <code>&lt;</code>, <code>Between</code>, <code>In</code> ઓપરેટર સાથે ઘણી શરતો ઉમેરો, ઉપરાંત <code>DwellMs</code>, <code>CooldownMs</code> અને <code>SuppressStartupEdge</code> વાપરો.</li>
+        <li><strong>મિલિસેકન્ડમાંથી સેકન્ડ/મિનિટ:</strong> સેકન્ડ માટે <code>Scale = 0.001</code> અને મિનિટ માટે <code>Scale = 0.000016666667</code> સેટ કરો.</li>
+        <li><strong>બેચ મેપિંગ વિઝાર્ડ (<code>/Mappings/Batch</code>):</strong> એક જ સ્ક્રીન પર Tags, Constant, Now, Multi-Condition, <strong>Post Actions (Reset Trigger = 0)</strong> અને <strong>Dry-Run SQL Preview</strong> વાપરો.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 5. ENERGY EMS -->
+  <section class="card" id="sec-ems">
+    <h2>
+      <span class="lang-en">5. Energy Management System (EMS) — Feature-Gated</span>
+      <span class="lang-hi">5. ऊर्जा प्रबंधन प्रणाली (Energy EMS)</span>
+      <span class="lang-gu">5. એનર્જી મેનેજમેન્ટ સિસ્ટમ (Energy EMS)</span>
+    </h2>
+    <div class="lang-en">
+      <p>Disabled by default (<code>Ccs:Service:EnableEnergyManagement = false</code>). Set <code>true</code> in <code>appsettings.json</code> to enable <strong>Energy EMS</strong>:</p>
+      <ol>
+        <li><strong>Tab 1 — Meter Master:</strong> Map unlimited meter codes (<code>Meter_001</code>..<code>Meter_N</code>) to Actual Name, Capacity (kW/kVA), Department, Gateway IP, Slave ID, Target Table, Min PF Alert, Max Load % Alert (supports CSV Bulk Import).</li>
+        <li><strong>Tab 2 — Shift &amp; Tariff Master:</strong> Define customer shifts (including midnight-crossing night shifts), Tariff Rate/kWh, Currency, and CO<sub>2</sub> kg/kWh.</li>
+        <li><strong>Tab 3 — Dynamic Parameter Profile &amp; Table Builder:</strong> Pick a preset (Standard 10, Minimal 4, Advanced 17) or add custom parameters, save reusable profiles, and 1-click Auto-Provision Gateways/PLCs (<code>ModbusRtu</code>, <code>ModbusTcp</code>, <code>S7</code>, <code>Ua</code>, <code>Da</code>), Tags, Mappings, and SQL Tables.</li>
+        <li><strong>Analytics (<code>/Energy/Analytics</code>):</strong> Filter by Date, Shift, Department, or Meter to view kWh Consumption (<code>End_kWh - Start_kWh</code>), Avg PF, Avg/Peak kW, % Load, Energy Cost, CO<sub>2</sub>, and export CSV/Excel.</li>
+      </ol>
+    </div>
+    <div class="lang-hi">
+      <p>डिफ़ॉल्ट रूप से बंद रहता है (<code>EnableEnergyManagement = false</code>)। इसे चालू करने के लिए <code>appsettings.json</code> में <code>true</code> सेट करें:</p>
+      <ol>
+        <li><strong>टैब 1 — Meter Master:</strong> असीमित मीटर (<code>Meter_001</code>..<code>Meter_N</code>) के असली नाम, क्षमता (kW/kVA), विभाग, गेटवे IP, Slave ID और PF/Load अलर्ट सीमा जोड़ें (CSV इम्पोर्ट उपलब्ध)।</li>
+        <li><strong>टैब 2 — Shift &amp; Tariff Master:</strong> ग्राहक की शिफ्ट (नाइट शिफ्ट सहित), प्रति kWh दर, मुद्रा और CO<sub>2</sub> दर सेट करें।</li>
+        <li><strong>टैब 3 — Dynamic Parameter Profile:</strong> प्रीसेट चुनें या कस्टम पैरामीटर जोड़ें और एक क्लिक में गेटवे/PLC (Modbus, S7, OPC UA/DA), टैग, मैपिंग और SQL टेबल ऑटो-बनाएं।</li>
+        <li><strong>Analytics (<code>/Energy/Analytics</code>):</strong> तारीख, शिफ्ट, विभाग और मीटर के अनुसार kWh खपत, Avg PF, Avg/Peak kW, लागत और CO<sub>2</sub> देखें और CSV/Excel डाउनलोड करें।</li>
+      </ol>
+    </div>
+    <div class="lang-gu">
+      <p>ડિફોલ્ટ રૂપે બંધ હોય છે (<code>EnableEnergyManagement = false</code>). ચાલુ કરવા માટે <code>appsettings.json</code> માં <code>true</code> સેટ કરો:</p>
+      <ol>
+        <li><strong>ટેબ 1 — Meter Master:</strong> અમર્યાદિત મીટર (<code>Meter_001</code>..<code>Meter_N</code>) ના સાચા નામ, ક્ષમતા (kW/kVA), વિભાગ, ગેટવે IP, Slave ID અને PF/Load એલર્ટ મર્યાદા ઉમેરો (CSV ઇમ્પોર્ટ ઉપલબ્ધ).</li>
+        <li><strong>ટેબ 2 — Shift &amp; Tariff Master:</strong> ગ્રાહકની શિફ્ટ (નાઇટ શિફ્ટ સહિત), પ્રતિ kWh દર, ચલણ અને CO<sub>2</sub> દર સેટ કરો.</li>
+        <li><strong>ટેબ 3 — Dynamic Parameter Profile:</strong> પ્રીસેટ પસંદ કરો અથવા કસ્ટમ પેરામીટર ઉમેરો અને એક ક્લિકમાં ગેટવે/PLC (Modbus, S7, OPC UA/DA), ટેગ, મેપિંગ અને SQL ટેબલ આપોઆપ બનાવો.</li>
+        <li><strong>Analytics (<code>/Energy/Analytics</code>):</strong> તારીખ, શિફ્ટ, વિભાગ અને મીટર મુજબ kWh વપરાશ, Avg PF, Avg/Peak kW, ખર્ચ અને CO<sub>2</sub> જુઓ અને CSV/Excel ડાઉનલોડ કરો.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 6. REPORTING SUITE -->
+  <section class="card" id="sec-reporting">
+    <h2>
+      <span class="lang-en">6. Reporting Suite (WinCC COM &amp; Desktop)</span>
+      <span class="lang-hi">6. रिपोर्टिंग सूट (WinCC COM और डेस्कटॉप)</span>
+      <span class="lang-gu">6. રિપોર્ટિંગ સ્યુટ (WinCC COM અને ડેસ્કટોપ)</span>
+    </h2>
+    <div class="lang-en">
+      <ul>
+        <li><strong>Ribbon Tabs:</strong> <strong>Batch Reports</strong>, <strong>Alarms</strong>, <strong>Audit</strong>, and password-protected <strong>Designer &amp; Settings</strong>.</li>
+        <li><strong>Machine Serial Number:</strong> Shown on Cover Page and Repeating Page Header (<code>Machine Serial No</code>) from <code>[Report] SerialNumber</code> in INI.</li>
+        <li><strong>Show/Hide Reports from INI Form:</strong> Open <code>IniConfigEditorForm</code> &rarr; <strong>Report Layout &amp; Sections</strong> &rarr; <strong>Report Tabs Visibility ([UI])</strong> to check/uncheck <strong>Show Batch Report Tab</strong>, <strong>Show Alarm Report Tab</strong>, <strong>Show Audit Report Tab</strong>, and select <strong>Default Report Tab</strong>.</li>
+        <li><strong>Electronic Sign-Off:</strong> Click <strong>Sign Off</strong>, enter user credentials and signature meaning to approve the batch and remove the <code>DRAFT</code> watermark.</li>
+      </ul>
+    </div>
+    <div class="lang-hi">
+      <ul>
+        <li><strong>रिबन टैब:</strong> <strong>Batch Reports</strong>, <strong>Alarms</strong>, <strong>Audit</strong>, और पासवर्ड-सुरक्षित <strong>Designer &amp; Settings</strong>।</li>
+        <li><strong>Machine Serial Number:</strong> बैच रिपोर्ट के कवर पेज और हर पेज के हेडर (<code>Machine Serial No</code>) में दिखाई देता है।</li>
+        <li><strong>रिपोर्ट टैब Hide/Show:</strong> <code>IniConfigEditorForm</code> &rarr; <strong>Report Layout &amp; Sections</strong> &rarr; <strong>Report Tabs Visibility ([UI])</strong> से Batch, Alarm और Audit टैब को दिखाएं या छिपाएं।</li>
+        <li><strong>ई-हस्ताक्षर (Sign Off):</strong> बैच रिपोर्ट को सत्यापित करने और <code>DRAFT</code> वॉटरमार्क हटाने के लिए <strong>Sign Off</strong> बटन का उपयोग करें।</li>
+      </ul>
+    </div>
+    <div class="lang-gu">
+      <ul>
+        <li><strong>રિબન ટેબ:</strong> <strong>Batch Reports</strong>, <strong>Alarms</strong>, <strong>Audit</strong>, અને પાસવર્ડ-સુરક્ષિત <strong>Designer &amp; Settings</strong>.</li>
+        <li><strong>Machine Serial Number:</strong> બેચ રિપોર્ટના કવર પેજ અને દરેક પેજના હેડર (<code>Machine Serial No</code>) માં દેખાય છે.</li>
+        <li><strong>રિપોર્ટ ટેબ Hide/Show:</strong> <code>IniConfigEditorForm</code> &rarr; <strong>Report Layout &amp; Sections</strong> &rarr; <strong>Report Tabs Visibility ([UI])</strong> માંથી Batch, Alarm અને Audit ટેબ બતાવો કે છુપાવો.</li>
+        <li><strong>ઈ-સિગ્નેચર (Sign Off):</strong> બેચ રિપોર્ટ મંજૂર કરવા અને <code>DRAFT</code> વોટરમાર્ક દૂર કરવા <strong>Sign Off</strong> બટન વાપરો.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 7. AUTH SUITE -->
+  <section class="card" id="sec-auth">
+    <h2>
+      <span class="lang-en">7. Authentication Suite (21 CFR Part 11 — WPF &amp; WinCC)</span>
+      <span class="lang-hi">7. प्रमाणीकरण सूट (21 CFR Part 11 — WPF और WinCC)</span>
+      <span class="lang-gu">7. ઓથેન્ટિકેશન સ્યુટ (21 CFR Part 11 — WPF અને WinCC)</span>
+    </h2>
+    <p>
+      <span class="lang-en"><code>Maximus.Auth.Wpf</code> and <code>Maximus.Auth.WinCC</code> enforce unique user IDs, PBKDF2/Argon2id password hashing, password expiry, password history, failed-login lockout, idle session expiry, user/group administration, and immutable security audit logs.</span>
+      <span class="lang-hi"><code>Maximus.Auth.Wpf</code> और <code>Maximus.Auth.WinCC</code> में अद्वितीय यूज़र आईडी, पासवर्ड पॉलिसी, एक्सपायरी, लॉकआउट, सत्र टाइमआउट, यूज़र/ग्रुप प्रबंधन और छेड़छाड़-रोधी सुरक्षा ऑडिट लॉग शामिल हैं।</span>
+      <span class="lang-gu"><code>Maximus.Auth.Wpf</code> અને <code>Maximus.Auth.WinCC</code> માં યુનિક યુઝર આઈડી, પાસવર્ડ પોલિસી, એક્સપાયરી, લોકઆઉટ, સેશન ટાઇમઆઉટ, યુઝર/ગ્રુપ મેનેજમેન્ટ અને સુરક્ષિત ઓડિટ લોગ સામેલ છે.</span>
+    </p>
+  </section>
+
+  <!-- 8. ROLES -->
+  <section class="card" id="sec-roles">
+    <h2>
+      <span class="lang-en">8. User Roles &amp; Permissions Matrix (<code>CcsRoles</code>)</span>
+      <span class="lang-hi">8. उपयोगकर्ता भूमिकाएं और अधिकार तालिका</span>
+      <span class="lang-gu">8. યુઝર રોલ્સ અને પરવાનગીઓનું કોષ્ટક</span>
+    </h2>
+    <table>
+      <thead><tr><th>Role</th><th>View</th><th>Engineering (Config)</th><th>Device Write</th><th>License Admin</th><th>Security Admin</th><th>Audit View</th></tr></thead>
+      <tbody>
+        <tr><td><strong>SuperAdmin</strong></td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td><strong>SystemAdmin</strong></td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+        <tr><td><strong>SecurityAdmin</strong></td><td>Yes</td><td>No</td><td>No</td><td>No</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td><strong>Engineer</strong></td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
+        <tr><td><strong>Operator</strong></td><td>Yes</td><td>No</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
+        <tr><td><strong>Maintenance</strong></td><td>Yes</td><td>No</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
+        <tr><td><strong>Viewer</strong></td><td>Yes</td><td>No</td><td>No</td><td>No</td><td>No</td><td>No</td></tr>
+        <tr><td><strong>Auditor</strong></td><td>Yes</td><td>No</td><td>No</td><td>No</td><td>No</td><td>Yes</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 9. WORKFLOWS -->
+  <section class="card" id="sec-workflows">
+    <h2>
+      <span class="lang-en">9. Step-by-Step Practical Workflows</span>
+      <span class="lang-hi">9. चरण-दर-चरण व्यावहारिक कार्यप्रणाली</span>
+      <span class="lang-gu">9. સ્ટેપ-બાય-સ્ટેપ પ્રેક્ટિકલ વર્કફ્લો</span>
+    </h2>
+    <div class="lang-en">
+      <ol>
+        <li><strong>Step 1:</strong> Open <code>Maximus.ConfigUI</code> in your browser and Sign In.</li>
+        <li><strong>Step 2:</strong> Go to <strong>Protocol &amp; Servers</strong> &rarr; Add PLC/Gateway &rarr; <strong>Test Connection</strong> &rarr; <strong>Save</strong>.</li>
+        <li><strong>Step 3:</strong> Go to <strong>Tags</strong> &rarr; Add Tags or <strong>Import WinCC TXT/XLSX</strong>.</li>
+        <li><strong>Step 4:</strong> Open <strong>Live Monitor</strong> &rarr; verify device is <strong>Online</strong> and tag values are <strong>Good</strong>.</li>
+        <li><strong>Step 5:</strong> Go to <strong>Data Mapping &rarr; Batch Mapping Wizard</strong> &rarr; select tags, target table, trigger, multi-conditions, and Post Actions &rarr; <strong>Dry-Run / SQL Preview</strong> &rarr; <strong>Save</strong>.</li>
+        <li><strong>Step 6:</strong> Open <strong>Maximus.Reporting.WinCC / Desktop</strong> &rarr; filter Batch/Alarm/Audit &rarr; <strong>Preview</strong> &rarr; <strong>Sign Off</strong> &rarr; <strong>Export PDF/Excel</strong>.</li>
+      </ol>
+    </div>
+    <div class="lang-hi">
+      <ol>
+        <li><strong>चरण 1:</strong> ब्राउज़र में <code>Maximus.ConfigUI</code> खोलें और लॉगिन करें।</li>
+        <li><strong>चरण 2:</strong> <strong>Protocol &amp; Servers</strong> में PLC/गेटवे जोड़ें &rarr; <strong>Test Connection</strong> &rarr; <strong>Save</strong> करें।</li>
+        <li><strong>चरण 3:</strong> <strong>Tags</strong> में टैग जोड़ें या <strong>Import WinCC TXT/XLSX</strong> से इम्पोर्ट करें।</li>
+        <li><strong>चरण 4:</strong> <strong>Live Monitor</strong> खोलें और सुनिश्चित करें कि डिवाइस <strong>Online</strong> है और वैल्यू <strong>Good</strong> है।</li>
+        <li><strong>चरण 5:</strong> <strong>Data Mapping &rarr; Batch Mapping Wizard</strong> में टैग, टेबल, ट्रिगर, शर्तें और Post Actions चुनें &rarr; <strong>Dry-Run Preview</strong> देखें &rarr; <strong>Save</strong> करें।</li>
+        <li><strong>चरण 6:</strong> <strong>Maximus.Reporting</strong> में बैच चुनें &rarr; <strong>Preview</strong> &rarr; <strong>Sign Off</strong> &rarr; <strong>Export PDF/Excel</strong> करें।</li>
+      </ol>
+    </div>
+    <div class="lang-gu">
+      <ol>
+        <li><strong>પગલું 1:</strong> બ્રાઉઝરમાં <code>Maximus.ConfigUI</code> ખોલો અને સાઇન ઇન કરો.</li>
+        <li><strong>પગલું 2:</strong> <strong>Protocol &amp; Servers</strong> માં PLC/ગેટવે ઉમેરો &rarr; <strong>Test Connection</strong> &rarr; <strong>Save</strong> કરો.</li>
+        <li><strong>પગલું 3:</strong> <strong>Tags</strong> માં ટેગ ઉમેરો અથવા <strong>Import WinCC TXT/XLSX</strong> થી ઇમ્પોર્ટ કરો.</li>
+        <li><strong>પગલું 4:</strong> <strong>Live Monitor</strong> ખોલો અને ખાતરી કરો કે ડિવાઇસ <strong>Online</strong> છે અને વેલ્યુ <strong>Good</strong> છે.</li>
+        <li><strong>પગલું 5:</strong> <strong>Data Mapping &rarr; Batch Mapping Wizard</strong> માં ટેગ, ટેબલ, ટ્રિગર, શરતો અને Post Actions પસંદ કરો &rarr; <strong>Dry-Run Preview</strong> જુઓ &rarr; <strong>Save</strong> કરો.</li>
+        <li><strong>પગલું 6:</strong> <strong>Maximus.Reporting</strong> માં બેચ પસંદ કરો &rarr; <strong>Preview</strong> &rarr; <strong>Sign Off</strong> &rarr; <strong>Export PDF/Excel</strong> કરો.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 10. TROUBLESHOOTING -->
+  <section class="card" id="sec-troubleshoot">
+    <h2>
+      <span class="lang-en">10. Troubleshooting &amp; FAQ</span>
+      <span class="lang-hi">10. समस्या निवारण और सामान्य प्रश्न (FAQ)</span>
+      <span class="lang-gu">10. સમસ્યા નિવારણ અને સામાન્ય પ્રશ્નો (FAQ)</span>
+    </h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Issue</th>
+          <th>
+            <span class="lang-en">Cause &amp; Solution</span>
+            <span class="lang-hi">कारण और समाधान</span>
+            <span class="lang-gu">કારણ અને ઉકેલ</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Worker Offline in Live Monitor</strong></td><td>Start <code>Maximus.DataService</code> Windows Service and confirm <code>HealthPort</code> (default <code>8080</code>) matches in both Worker and ConfigUI <code>appsettings.json</code>.</td></tr>
+        <tr><td><strong>Mapping Not Writing to SQL</strong></td><td>Check <strong>Live Monitor &rarr; Mapping Trigger Diagnostics</strong> (<code>condition-false</code>, <code>dwell-waiting</code>, <code>cooldown</code>) and run <strong>Data Mapping &rarr; Validate</strong>.</td></tr>
+        <tr><td><strong>WinCC Report Tab Missing</strong></td><td>Check <code>IniConfigEditorForm &rarr; Report Layout &amp; Sections &rarr; Report Tabs Visibility ([UI])</code> and verify WinCC user permissions.</td></tr>
+        <tr><td><strong>Energy EMS Tab Hidden</strong></td><td>Set <code>Ccs:Service:EnableEnergyManagement = true</code> in both <code>Maximus.Worker</code> and <code>Maximus.ConfigUI</code> <code>appsettings.json</code>.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 11. BEGINNER TRAINING & GLOSSARY -->
+  <section class="card" id="sec-training">
+    <h2>
+      <span class="lang-en">11. Beginner Training &amp; Glossary</span>
+      <span class="lang-hi">11. शुरुआती प्रशिक्षण और शब्दावली</span>
+      <span class="lang-gu">11. પ્રારંભિક તાલીમ અને શબ્દકોશ</span>
+    </h2>
+    <table>
+      <thead><tr><th>Term</th><th>Simple Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>Tag / NodeId</code></td><td>A single machine measurement or signal (e.g., Temp, RPM, BatchEndBit, kWh).</td></tr>
+        <tr><td><code>RowGroup</code></td><td>Groups multiple mapped columns so they are written together as 1 SQL row.</td></tr>
+        <tr><td><code>Post Action</code></td><td>Writes a value back to a PLC tag (like resetting trigger bit to 0) after SQL save succeeds.</td></tr>
+        <tr><td><code>Store-and-Forward</code></td><td>Local safety buffer that saves readings when SQL is offline and replays them when SQL returns.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 12. ENTERPRISE SECURITY & HARDENING -->
+  <section class="card" id="sec-security">
+    <h2>
+      <span class="lang-en">12. Enterprise Security, OT Hardening &amp; 21 CFR Part 11 Controls</span>
+      <span class="lang-hi">12. एंटरप्राइज़ सुरक्षा, OT हार्डनिंग और 21 CFR Part 11 नियंत्रण</span>
+      <span class="lang-gu">12. એન્ટરપ્રાઇઝ સુરક્ષા, OT હાર્ડનિંગ અને 21 CFR Part 11 નિયંત્રણો</span>
+    </h2>
+    <div class="lang-en">
+      <ul>
+        <li><strong>Deny-by-Default RBAC &amp; CSRF Protection:</strong> All 16 <code>Maximus.ConfigUI</code> controllers enforce server-side policies (<code>View</code>, <code>Engineering</code>, <code>DeviceWrite</code>, <code>LicenseAdmin</code>, <code>SecurityAdmin</code>, <code>AuditView</code>) and <code>[ValidateAntiForgeryToken]</code> with login brute-force rate limiting.</li>
+        <li><strong>Industrial Write Authorization Gateway (<code>IIndustrialWriteAuthorizationService</code>):</strong> Validates user/service identity, role, device/tag permissions, data type, engineering limits, and simulation/production separation before any PLC write.</li>
+        <li><strong>OT Protocol &amp; Certificate Security:</strong> OPC UA enforces <code>SignAndEncrypt</code> &amp; X.509 certificate chain/expiry validation; MQTT supports TLS + client certificates. Legacy protocols (Modbus TCP/RTU, S7, BACnet/IP, EtherNet/IP, OPC DA DCOM) are isolated to trusted OT VLANs/firewalls.</li>
+        <li><strong>Data, SQL &amp; Export Safety:</strong> Parameterized queries, strict SQL identifier allowlist validation, CSV/Excel formula-injection neutralization (<code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>), Serilog secret redaction, DPAPI secret protection, loopback-restricted Worker <code>/live/snapshot</code>, and Ed25519 license signing.</li>
+        <li><strong>21 CFR Part 11 Readiness Controls:</strong> Unique user IDs, PBKDF2/Argon2id hashing, password expiry/history, lockout, idle session expiry/revocation, e-signature meaning + re-authentication on Batch Sign-Off, and tamper-evident audit logs.</li>
+      </ul>
+    </div>
+    <div class="lang-hi">
+      <ul>
+        <li><strong>Deny-by-Default RBAC और CSRF सुरक्षा:</strong> सभी 16 <code>Maximus.ConfigUI</code> कंट्रोलर पर सर्वर-साइड पॉलिसी, <code>[ValidateAntiForgeryToken]</code> और लॉगिन रेट-लिमिटिंग लागू है।</li>
+        <li><strong>इंडस्ट्रियल राइट गेटवे (<code>IIndustrialWriteAuthorizationService</code>):</strong> किसी भी PLC राइट से पहले यूज़र/सर्विस पहचान, भूमिका, टैग अनुमति, डेटा प्रकार और सीमा की जांच करता है।</li>
+        <li><strong>OT प्रोटोकॉल और सर्टिफिकेट सुरक्षा:</strong> OPC UA में <code>SignAndEncrypt</code> व X.509 सर्टिफिकेट जांच और MQTT में TLS सपोर्ट है। Modbus, S7, BACnet और OPC DA को सुरक्षित OT नेटवर्क/फ़ायरवॉल में रखा जाता है।</li>
+        <li><strong>SQL, CSV और लॉग सुरक्षा:</strong> Parameterized SQL, SQL नाम जांच, CSV फॉर्मूला-इंजेक्शन सुरक्षा, Serilog में पासवर्ड छिपाना (redaction), DPAPI सुरक्षा और Ed25519 लाइसेंस सत्यापन।</li>
+        <li><strong>21 CFR Part 11 नियंत्रण:</strong> अद्वितीय यूज़र आईडी, पासवर्ड पॉलिसी/एक्सपायरी, लॉकआउट, सत्र टाइमआउट, बैच रिपोर्ट पर ई-हस्ताक्षर सत्यापन और ऑडिट ट्रेल।</li>
+      </ul>
+    </div>
+    <div class="lang-gu">
+      <ul>
+        <li><strong>Deny-by-Default RBAC અને CSRF સુરક્ષા:</strong> તમામ 16 <code>Maximus.ConfigUI</code> કંટ્રોલર પર સર્વર-સાઇડ પોલિસી, <code>[ValidateAntiForgeryToken]</code> અને લોગિન રેટ-લિમિટિંગ લાગુ છે.</li>
+        <li><strong>ઇન્ડસ્ટ્રિયલ રાઇટ ગેટવે (<code>IIndustrialWriteAuthorizationService</code>):</strong> કોઈપણ PLC રાઇટ પહેલાં યુઝર/સર્વિસ ઓળખ, રોલ, ટેગ પરવાનગી અને ડેટા મર્યાદા તપાસે છે.</li>
+        <li><strong>OT પ્રોટોકોલ અને સર્ટિફિકેટ સુરક્ષા:</strong> OPC UA માં <code>SignAndEncrypt</code> અને સર્ટિફિકેટ વેલિડેશન તથા MQTT માં TLS સપોર્ટ છે. Modbus, S7, BACnet અને OPC DA ને સુરક્ષિત OT ફાયરવોલ નેટવર્કમાં રાખવા જોઈએ.</li>
+        <li><strong>SQL, CSV અને લોગ સુરક્ષા:</strong> Parameterized SQL, SQL આઇડેન્ટિફાયર વેલિડેશન, CSV ફોર્મ્યુલા-ઇન્જેક્શન સુરક્ષા, Serilog સિક્રેટ રેડેક્શન, DPAPI પ્રોટેક્શન અને Ed25519 લાઇસન્સ વેરિફિકેશન.</li>
+        <li><strong>21 CFR Part 11 નિયંત્રણો:</strong> યુનિક યુઝર આઈડી, પાસવર્ડ પોલિસી/એક્સપાયરી, લોકઆઉટ, સેશન રિવોકેશન, બેચ રિપોર્ટ પર ઈ-સિગ્નેચર અને ઓડિટ લોગ.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 13. IN-DEPTH PROTOCOL & FIELD REFERENCE -->
+  <section class="card" id="sec-protocols">
+    <h2>
+      <span class="lang-en">13. In-Depth Protocol Addressing, Worker API &amp; INI Reference</span>
+      <span class="lang-hi">13. विस्तृत प्रोटोकॉल एड्रेसिंग, Worker API और INI संदर्भ</span>
+      <span class="lang-gu">13. વિગતવાર પ્રોટોકોલ એડ્રેસિંગ, Worker API અને INI રેફરન્સ</span>
+    </h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Protocol</th>
+          <th>Endpoint URL Example</th>
+          <th>Tag <code>NodeId</code> Example</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Siemens S7</strong></td><td><code>s7://192.168.1.10?rack=0&amp;slot=2</code></td><td><code>DB90.DBD44</code>, <code>DB90.DBX0.0</code>, <code>M0.0</code></td></tr>
+        <tr><td><strong>OPC UA</strong></td><td><code>opc.tcp://192.168.1.20:4840</code></td><td><code>ns=2;s=Line1.Temp</code>, <code>ns=3;i=1004</code></td></tr>
+        <tr><td><strong>OPC DA</strong></td><td><code>OPCServer.WinCC.1</code></td><td><code>Tag_Name</code></td></tr>
+        <tr><td><strong>Modbus TCP</strong></td><td><code>modbustcp://192.168.1.50:502?wordOrder=cdab</code></td><td><code>HR:3000</code>, <code>2@HR:3000</code>, <code>IR:100</code></td></tr>
+        <tr><td><strong>Modbus RTU / GW</strong></td><td><code>rtutcp://192.168.1.50:502?wordOrder=cdab</code> or <code>modbusrtu://COM3?baud=9600</code></td><td><code>1@HR:3000</code> .. <code>32@HR:3018</code></td></tr>
+        <tr><td><strong>EtherNet/IP</strong></td><td><code>enip://192.168.1.30:44818</code></td><td><code>Program:MainProgram.Temp_PV</code></td></tr>
+        <tr><td><strong>MQTT v3.1.1</strong></td><td><code>mqtt://broker:1883</code> / <code>mqtts://broker:8883</code></td><td><code>plant/line1/temp</code></td></tr>
+        <tr><td><strong>BACnet/IP</strong></td><td><code>bacnet://192.168.1.40:47808</code></td><td><code>AI:1</code>, <code>AV:5</code></td></tr>
+        <tr><td><strong>Simulation</strong></td><td><code>sim://line1</code></td><td><code>Sim.Sine1</code>, <code>Sim.Bool1</code></td></tr>
+      </tbody>
+    </table>
+    <div class="lang-en">
+      <p><strong>Worker Diagnostics Endpoints (Port 8080):</strong> <code>/health/live</code>, <code>/health/ready</code>, <code>/metrics</code>, and <code>/live/snapshot</code> (returns live tag cache, HA role, and per-RowGroup trigger diagnostics).</p>
+    </div>
+    <div class="lang-hi">
+      <p><strong>Worker डायग्नोस्टिक्स एंडपॉइंट (Port 8080):</strong> <code>/health/live</code>, <code>/health/ready</code>, <code>/metrics</code>, और <code>/live/snapshot</code> (लाइव टैग, HA रोल और ट्रिगर डायग्नोस्टिक्स के लिए)।</p>
+    </div>
+    <div class="lang-gu">
+      <p><strong>Worker ડાયગ્નોસ્ટિક્સ એન્ડપોઇન્ટ (Port 8080):</strong> <code>/health/live</code>, <code>/health/ready</code>, <code>/metrics</code>, અને <code>/live/snapshot</code> (લાઇવ ટેગ, HA રોલ અને ટ્રિગર ડાયગ્નોસ્ટિક્સ માટે).</p>
+    </div>
+  </section>
+
+  <!-- 14. CLICK-BY-CLICK STEP-BY-STEP PLAYBOOKS -->
+  <section class="card" id="sec-playbooks">
+    <h2>
+      <span class="lang-en">14. Click-by-Click Step-by-Step Use Playbooks</span>
+      <span class="lang-hi">14. क्लिक-बाय-क्लिक चरण-दर-चरण उपयोग गाइड</span>
+      <span class="lang-gu">14. ક્લિક-બાય-ક્લિક સ્ટેપ-બાય-સ્ટેપ ઉપયોગ ગાઇડ</span>
+    </h2>
+    <div class="lang-en">
+      <h3>A. Connect PLC &amp; Import WinCC Tags</h3>
+      <ol>
+        <li>Open <code>http://localhost:5000</code> &rarr; Sign In.</li>
+        <li>Click <strong>Protocol &amp; Servers</strong> &rarr; <strong>Add Server</strong> &rarr; select Protocol, enter <code>EndpointUrl</code> &rarr; <strong>Test Connection</strong> &rarr; <strong>Save</strong>.</li>
+        <li>Click <strong>Tags</strong> &rarr; <strong>Import WinCC TXT/XLSX</strong> &rarr; select file &rarr; <strong>Preview</strong> &rarr; <strong>Commit Selected Tags</strong>.</li>
+        <li>Click <strong>Live Monitor</strong> &rarr; verify device is <strong>Online</strong> and tag values are <strong>Good</strong>.</li>
+      </ol>
+      <h3>B. Create Batch Table + Multi-Condition + Post Action</h3>
+      <ol>
+        <li>Click <strong>Data Mapping</strong> &rarr; <strong>Batch Mapping Wizard</strong>.</li>
+        <li>Step 1: Check source tags. Step 2: Set Target Table, RowGroup, Trigger (<code>OnTrigger</code> / <code>OnInterval</code>), and any Multi-Condition rules.</li>
+        <li>Step 3: Click <strong>Auto-Match Columns</strong> + <strong>+ Add Constant</strong> / <strong>+ Add Now</strong>.</li>
+        <li>Step 4: Click <strong>+ Reset Trigger Tag (0)</strong> to reset PLC bit after SQL save.</li>
+        <li>Click <strong>Dry-Run / SQL Preview</strong> &rarr; verify SQL &rarr; click <strong>Save All Mappings to Database</strong>.</li>
+      </ol>
+      <h3>C. WinCC Batch Report Sign-Off &amp; Hide/Show Tabs</h3>
+      <ol>
+        <li>Open <strong>Maximus.Reporting.WinCC</strong> &rarr; select batch &rarr; click <strong>Preview</strong> &rarr; check <strong>Machine Serial No</strong> in header.</li>
+        <li>Click <strong>Sign Off</strong> &rarr; enter password &amp; meaning &rarr; <strong>OK</strong> &rarr; click <strong>Export</strong> (PDF/Excel).</li>
+        <li>To hide/show Batch, Alarm, or Audit tabs: open <strong>Configuration Settings</strong> &rarr; <strong>Report Layout &amp; Sections</strong> &rarr; <strong>Report Tabs Visibility ([UI])</strong> &rarr; Save.</li>
+      </ol>
+    </div>
+    <div class="lang-hi">
+      <h3>A. PLC जोड़ें और WinCC टैग इम्पोर्ट करें</h3>
+      <ol>
+        <li>ब्राउज़र में <code>http://localhost:5000</code> खोलें और लॉगिन करें।</li>
+        <li><strong>Protocol &amp; Servers</strong> &rarr; <strong>Add Server</strong> &rarr; प्रोटोकॉल और <code>EndpointUrl</code> भरें &rarr; <strong>Test Connection</strong> &rarr; <strong>Save</strong>।</li>
+        <li><strong>Tags</strong> &rarr; <strong>Import WinCC TXT/XLSX</strong> &rarr; फ़ाइल चुनें &rarr; <strong>Preview</strong> &rarr; <strong>Commit Selected Tags</strong>।</li>
+        <li><strong>Live Monitor</strong> में जाकर डिवाइस <strong>Online</strong> और टैग वैल्यू <strong>Good</strong> जांचें।</li>
+      </ol>
+      <h3>B. बैच टेबल + मल्टी-कंडीशन + पोस्ट एक्शन बनाएं</h3>
+      <ol>
+        <li><strong>Data Mapping</strong> &rarr; <strong>Batch Mapping Wizard</strong> खोलें।</li>
+        <li>स्टेप 1 में टैग चुनें; स्टेप 2 में Target Table, RowGroup, Trigger और शर्तें सेट करें।</li>
+        <li>स्टेप 3 में <strong>Auto-Match Columns</strong> और <strong>+ Add Constant / + Add Now</strong> जोड़ें।</li>
+        <li>स्टेप 4 में <strong>+ Reset Trigger Tag (0)</strong> पर क्लिक करें।</li>
+        <li><strong>Dry-Run / SQL Preview</strong> देखें और <strong>Save All Mappings to Database</strong> दबाएं।</li>
+      </ol>
+      <h3>C. WinCC रिपोर्ट साइन-ऑफ और टैब Hide/Show</h3>
+      <ol>
+        <li><strong>Maximus.Reporting.WinCC</strong> में बैच चुनें &rarr; <strong>Preview</strong> &rarr; हेडर में <strong>Machine Serial No</strong> देखें।</li>
+        <li><strong>Sign Off</strong> करके पासवर्ड दर्ज करें और PDF/Excel <strong>Export</strong> करें।</li>
+        <li>Batch/Alarm/Audit टैब छिपाने या दिखाने के लिए <strong>Configuration Settings &rarr; Report Layout &amp; Sections &rarr; Report Tabs Visibility ([UI])</strong> का उपयोग करें।</li>
+      </ol>
+    </div>
+    <div class="lang-gu">
+      <h3>A. PLC જોડો અને WinCC ટેગ ઇમ્પોર્ટ કરો</h3>
+      <ol>
+        <li>બ્રાઉઝરમાં <code>http://localhost:5000</code> ખોલો અને સાઇન ઇન કરો.</li>
+        <li><strong>Protocol &amp; Servers</strong> &rarr; <strong>Add Server</strong> &rarr; પ્રોટોકોલ અને <code>EndpointUrl</code> ભરો &rarr; <strong>Test Connection</strong> &rarr; <strong>Save</strong>.</li>
+        <li><strong>Tags</strong> &rarr; <strong>Import WinCC TXT/XLSX</strong> &rarr; ફાઇલ પસંદ કરો &rarr; <strong>Preview</strong> &rarr; <strong>Commit Selected Tags</strong>.</li>
+        <li><strong>Live Monitor</strong> ખોલીને ડિવાઇસ <strong>Online</strong> અને ટેગ વેલ્યુ <strong>Good</strong> તપાસો.</li>
+      </ol>
+      <h3>B. બેચ ટેબલ + મલ્ટી-કન્ડિશન + પોસ્ટ એક્શન બનાવો</h3>
+      <ol>
+        <li><strong>Data Mapping</strong> &rarr; <strong>Batch Mapping Wizard</strong> ખોલો.</li>
+        <li>સ્ટેપ 1 માં ટેગ પસંદ કરો; સ્ટેપ 2 માં Target Table, RowGroup, Trigger અને શરતો સેટ કરો.</li>
+        <li>સ્ટેપ 3 માં <strong>Auto-Match Columns</strong> અને <strong>+ Add Constant / + Add Now</strong> ઉમેરો.</li>
+        <li>સ્ટેપ 4 માં <strong>+ Reset Trigger Tag (0)</strong> પર ક્લિક કરો.</li>
+        <li><strong>Dry-Run / SQL Preview</strong> તપાસો અને <strong>Save All Mappings to Database</strong> દબાવો.</li>
+      </ol>
+      <h3>C. WinCC રિપોર્ટ સાઇન-ઓફ અને ટેબ Hide/Show</h3>
+      <ol>
+        <li><strong>Maximus.Reporting.WinCC</strong> માં બેચ પસંદ કરો &rarr; <strong>Preview</strong> &rarr; હેડરમાં <strong>Machine Serial No</strong> જુઓ.</li>
+        <li><strong>Sign Off</strong> કરીને પાસવર્ડ નાખો અને PDF/Excel <strong>Export</strong> કરો.</li>
+        <li>Batch/Alarm/Audit ટેબ છુપાવવા કે બતાવવા માટે <strong>Configuration Settings &rarr; Report Layout &amp; Sections &rarr; Report Tabs Visibility ([UI])</strong> વાપરો.</li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<script>
+  function setLang(lang) {
+    document.body.setAttribute('data-lang', lang);
+    document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+    const btn = document.getElementById('btn-' + lang);
+    if (btn) btn.classList.add('active');
+    try { localStorage.setItem('ccs_manual_lang', lang); } catch {}
+  }
+
+  function filterSections(q) {
+    const term = (q || '').toLowerCase().trim();
+    document.querySelectorAll('main section.card').forEach(sec => {
+      sec.style.display = (!term || sec.innerText.toLowerCase().includes(term)) ? '' : 'none';
+    });
+  }
+
+  try {
+    const saved = localStorage.getItem('ccs_manual_lang');
+    if (saved === 'hi' || saved === 'gu' || saved === 'en') setLang(saved);
+  } catch {}
+</script>
+</body>
+</html>

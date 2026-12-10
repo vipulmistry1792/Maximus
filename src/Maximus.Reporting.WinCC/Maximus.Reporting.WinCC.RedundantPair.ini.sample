@@ -1,0 +1,71 @@
+; ============================================================================
+;  CCS.Reporting.WinCC.RedundantPair.ini.sample
+;  Master Configuration Sample for Siemens WinCC SCADA Redundant Server Pairs
+;  (WinCC Server A & WinCC Server B)
+; ============================================================================
+;
+; HOW TO DEPLOY ON A REDUNDANT PAIR:
+;   On WinCC Server A:
+;     Set environment variable: CCS_REPORTING_INI = C:\Velox\Config\CCS.Reporting.WinCC.ini
+;     Point ConnectionString to the High-Availability SQL Server / AlwaysOn AG Listener.
+;
+;   On WinCC Server B:
+;     Set environment variable: CCS_REPORTING_INI = C:\Velox\Config\CCS.Reporting.WinCC.ini
+;     Point ConnectionString to the High-Availability SQL Server / AlwaysOn AG Listener.
+; ============================================================================
+
+[CCS]
+; Database provider (SqlServer)
+Provider              = SqlServer
+; High Availability SQL Server Always On Listener or Cluster IP
+ConnectionString      = Server=192.168.3.100;Database=OmniBatch_DataService;User Id=sa;Password=<REDACTED>;MultiSubnetFailover=True;Connection Timeout=15;TrustServerCertificate=True;
+CommandTimeoutSeconds = 60
+AlarmOffsetMinutes    = -330
+TrendOffsetMinutes    = -330
+MaxRecipeParameterId  = 100
+MaxTrendRows          = 5000
+MaxTrendSeries        = 12
+Machine               = EQUIP-01
+TrendTagOrder         = Tag1, Tag2, Tag3, Tag4
+
+; ============================================================================
+;  [Audit] — Electronic Audit Trail Configuration
+;  WinCC synchronizes cl_traildata between redundant partners.
+; ============================================================================
+[Audit]
+Provider              = SqlServer
+Enabled               = true
+; Audit connection string pointing to active WinCC server audit archive or shared SQL
+ConnectionString      = Server=127.0.0.1\WINCC;Database=WinCC_Audit_Archive;User Id=sa;Password=<REDACTED>;TrustServerCertificate=True;
+UtcOffsetMinutes      = -330
+
+; ============================================================================
+;  [Alarm] — WinCC Rotating Alarm Archive Configuration
+; ============================================================================
+[Alarm]
+Provider              = SqlServer
+Enabled               = true
+ConnectionString      = Server=127.0.0.1\WINCC;Database=master;User Id=sa;Password=<REDACTED>;TrustServerCertificate=True;
+DatabasePattern       = %_ALG_%
+AlarmTable            = MsArcLong
+UtcOffsetMinutes      = -330
+
+; ============================================================================
+;  [Report] — Presentation & Identity
+; ============================================================================
+[Report]
+Machine               = EQUIP-01
+SiteName              = Pharmaceutical Manufacturing Plant
+SerialNumber          = SN-001
+EquipmentId           = EQ/PRD/01
+ModelCaption          = Machine Model
+HeaderFont            = Segoe UI
+ShowCoverPage         = true
+ShowSummaryPage       = true
+ShowRecipeParams      = true
+ShowTrendCharts       = true
+ShowBatchAlarms       = true
+ShowAuditLogs         = true
+DraftWatermarkUntilApproved = false
+RequireSignOff        = true
+ShowEmptySections     = true

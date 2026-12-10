@@ -1,0 +1,178 @@
+@model Maximus.ConfigUI.Controllers.LicensingViewModel
+@{
+    ViewData["Title"] = "Licensing";
+    var res = Model.Result;
+    var lic = res.License;
+    var daysLeft = lic?.DaysRemaining(DateTimeOffset.Now);
+}
+
+<h1>License Management</h1>
+<p class="lead">View hardware machine identity, verify RSA signature status, and install or renew machine licenses.</p>
+
+<div class="grid">
+    <!-- Machine Identity Card -->
+    <div class="card" style="grid-column: span 2;">
+        <h2>Hardware Machine Identity</h2>
+        <p class="muted">This unique fingerprint cryptographically binds license tokens to this machine's physical hardware.</p>
+        
+        <div style="display: flex; gap: 12px; align-items: center; margin: 12px 0;">
+            <input type="text" id="machineIdInput" value="@Model.MachineIdentity" readonly 
+                   style="font-family: monospace; font-size: 16px; font-weight: 700; letter-spacing: 1px; max-width: 320px; background: #f1f5f9; padding: 10px;" />
+            <button type="button" class="btn btn-secondary" onclick="copyMachineId()">
+                <span id="copyIcon">📋</span> <span id="copyText">Copy Machine ID</span>
+            </button>
+        </div>
+        <p class="hint">Send this ID to your administrator or license issuer to generate a valid <code>.lic</code> key file.</p>
+    </div>
+
+    <!-- Status Overview -->
+    <div class="stat">
+        <div class="n">
+            @if (res.IsValid)
+            {
+                <span style="color: var(--ok);">Active</span>
+            }
+            else if (!Model.Enforce)
+            {
+                <span style="color: var(--warn);">Dev</span>
+            }
+            else
+            {
+                <span style="color: var(--err);">@res.Status</span>
+            }
+        </div>
+        <div class="l">Status: @(Model.Enforce ? "Enforced" : "Development Mode")</div>
+    </div>
+
+    <!-- Edition Overview -->
+    <div class="stat">
+        <div class="n">@(lic?.Edition ?? (Model.Enforce ? "None" : "Unenforced"))</div>
+        <div class="l">Edition</div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Current License Details</h2>
+    <table>
+        <tr>
+            <th style="width: 220px;">Target Machine Name</th>
+            <td><strong>@Model.MachineName</strong></td>
+        </tr>
+        <tr>
+            <th>Status Details</th>
+            <td>
+                @if (res.IsValid)
+                {
+                    <span class="badge on">VALID &amp; VERIFIED</span>
+                    <span class="muted" style="margin-left: 10px;">RSA signature confirmed.</span>
+                }
+                else if (!Model.Enforce)
+                {
+                    <span class="badge hh" style="background: #fef3c7; color: #b45309;">UNENFORCED (DEV MODE)</span>
+                    <span class="muted" style="margin-left: 10px;">Running in development mode without physical license file enforcement.</span>
+                }
+                else
+                {
+                    <span class="badge hh">@res.Status.ToString().ToUpperInvariant()</span>
+                    <span class="muted" style="margin-left: 10px;">@res.Reason</span>
+                }
+            </td>
+        </tr>
+        <tr>
+            <th>License File Location</th>
+            <td><code>@Model.LicensePath</code></td>
+        </tr>
+        @if (lic is not null)
+        {
+            <tr>
+                <th>Issued To</th>
+                <td>@(string.IsNullOrWhiteSpace(lic.IssuedTo) ? "-" : lic.IssuedTo)</td>
+            </tr>
+            <tr>
+                <th>Issue Date (UTC)</th>
+                <td>@lic.IssuedUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+            </tr>
+            <tr>
+                <th>Expiration</th>
+                <td>
+                    @if (lic.IsLifetime)
+                    {
+                        <span class="badge on">LIFETIME (Never Expires)</span>
+                    }
+                    else if (daysLeft is not null)
+                    {
+                        if (daysLeft < 0)
+                        {
+                            <span class="badge hh">EXPIRED on @lic.ExpiresUtc?.ToString("yyyy-MM-dd")</span>
+                        }
+                        else if (daysLeft <= 30)
+                        {
+                            <span class="badge h">Expires in @daysLeft days (@lic.ExpiresUtc?.ToString("yyyy-MM-dd"))</span>
+                        }
+                        else
+                        {
+                            <span>@daysLeft days remaining (@lic.ExpiresUtc?.ToString("yyyy-MM-dd"))</span>
+                        }
+                    }
+                </td>
+            </tr>
+            <tr>
+                <th>Licensed Features</th>
+                <td>
+                    @if (lic.Features.Count == 0)
+                    {
+                        <span class="badge on">ALL FEATURES (Standard Core)</span>
+                    }
+                    else
+                    {
+                        foreach (var f in lic.Features)
+                        {
+                            <span class="badge proto" style="margin-right: 4px;">@f</span>
+                        }
+                    }
+                </td>
+            </tr>
+        }
+    </table>
+</div>
+
+<div class="card">
+    <h2>Install or Renew License</h2>
+    <p class="muted">Upload a <code>.lic</code> file issued for machine <code>@Model.MachineName</code>, or paste the signed token directly.</p>
+
+    <form asp-action="Upload" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+
+        <div style="margin-bottom: 20px;">
+            <label for="licenseFile">Upload .lic File</label>
+            <input type="file" id="licenseFile" name="licenseFile" accept=".lic,.ccslic,.txt" />
+            <div class="hint">Select the license file provided by the vendor.</div>
+        </div>
+
+        <div style="margin-bottom: 20px;">
+            <label for="tokenText">Or Paste License Token</label>
+            <textarea id="tokenText" name="tokenText" rows="4" placeholder="Paste base64url signed token or JSON..." style="font-family: monospace; font-size: 12px;"></textarea>
+            <div class="hint">You can paste the entire license payload or token text here.</div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Install &amp; Activate License</button>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+function copyMachineId() {
+    var input = document.getElementById("machineIdInput");
+    input.select();
+    input.setSelectionRange(0, 99999);
+    navigator.clipboard.writeText(input.value).then(function() {
+        var textSpan = document.getElementById("copyText");
+        var originalText = textSpan.innerText;
+        textSpan.innerText = "Copied!";
+        setTimeout(function() {
+            textSpan.innerText = originalText;
+        }, 2000);
+    });
+}
+</script>
+}

@@ -1,0 +1,21 @@
+{
+  "payloadB64": "eyJlZGl0aW9uIjoiTGlmZXRpbWUiLCJleHBpcmVzVXRjIjpudWxsLCJmZWF0dXJlcyI6WyJjb2xsZWN0aW9uIiwiYmF0Y2giLCJyZXBvcnRpbmciXSwiaXNzdWVkVG8iOiJHcmFudWxlcyBJbmRpYSBMdGQuIiwiaXNzdWVkVXRjIjoiMjAyNi0wNy0yOFQwNDozNTowMVoiLCJrZXlJZCI6ImNjcy1saWNlbnNlLWtleS0xIiwibGljZW5zZUtleSI6IkNDUzEtS0dKSi1TTjZULTZEV0QtRlY4SiIsIm1hY2hpbmVJZCI6IkNJRC0xMDI1LURFTU8tMDAwMSIsIm1hY2hpbmVOYW1lIjoiQ0NTMTAyNSJ9",
+  "signature": "Yclz4bXS+sNY3Xvf5XGEbASzRmjTEe7LQfHHf4AC8Q9k0UUU5Wa3aDomHyImsRlvQsHd0ZapzhGMNYtP2eeZpKI/Kh+O29l2QhIKZy31WryhKlasOsx/g+iqeZQUU8xVDi7HT/x5N7l4c3ntn7T/hXvF3MnDZ82QmEv7yLlrKFscr3alm3TJoxYD4bKx/a2OFlp0+uMch+qAp7TV6DmmoTtG4/o1MEiy72MqjXpsQDW5dLbC/UmEm7QyQc2xPDwGR93h70QkufTG+JWCwQ/nokJ9xNQF61T9jS3HOwFz+TASWkCRWKJ8HyVq9M/SA0/DJyHK9vzjGAF0lZhsmeb2Xg==",
+  "algorithm": "RSA-SHA256",
+  "keyId": "ccs-license-key-1",
+  "payload": {
+    "machineName": "CCS1025",
+    "machineId": "CID-1025-DEMO-0001",
+    "licenseKey": "CCS1-KGJJ-SN6T-6DWD-FV8J",
+    "edition": "Lifetime",
+    "issuedUtc": "2026-07-28T04:35:01Z",
+    "expiresUtc": null,
+    "issuedTo": "Granules India Ltd.",
+    "features": [
+      "collection",
+      "batch",
+      "reporting"
+    ],
+    "keyId": "ccs-license-key-1"
+  }
+}

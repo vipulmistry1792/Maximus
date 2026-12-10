@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xs:schema id="BatchCombinedDataSet"
+           xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+  <xs:element name="BatchCombinedDataSet" msdata:IsDataSet="true" msdata:UseCurrentLocale="true">
+    <xs:complexType>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+
+        <xs:element name="BatchHeader">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="BatchId" type="xs:string" minOccurs="0" />
+              <xs:element name="RecipeType" type="xs:string" minOccurs="0" />
+              <xs:element name="RecipeName" type="xs:string" minOccurs="0" />
+              <xs:element name="StartLocal" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="EndLocal" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="DurationText" type="xs:string" minOccurs="0" />
+              <xs:element name="LotNo" type="xs:double" minOccurs="0" />
+              <xs:element name="ChargeNo" type="xs:double" minOccurs="0" />
+              <xs:element name="CheckedBy" type="xs:string" minOccurs="0" />
+              <xs:element name="ApprovedBy" type="xs:string" minOccurs="0" />
+              <xs:element name="ExecStatus" type="xs:string" minOccurs="0" />
+              <xs:element name="AlarmStatus" type="xs:string" minOccurs="0" />
+              <xs:element name="PrintedBy" type="xs:string" minOccurs="0" />
+              <xs:element name="PrintedOn" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="CompanyName" type="xs:string" minOccurs="0" />
+              <xs:element name="SiteName" type="xs:string" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+
+        <xs:element name="BatchSummary">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Device" type="xs:string" minOccurs="0" />
+              <xs:element name="RunningMode" type="xs:string" minOccurs="0" />
+              <xs:element name="Minimum" type="xs:double" minOccurs="0" />
+              <xs:element name="Maximum" type="xs:double" minOccurs="0" />
+              <xs:element name="Average" type="xs:double" minOccurs="0" />
+              <xs:element name="Units" type="xs:string" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+
+        <xs:element name="Alarms">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Machine" type="xs:string" minOccurs="0" />
+              <xs:element name="TagName" type="xs:string" minOccurs="0" />
+              <xs:element name="AlarmClass" type="xs:string" minOccurs="0" />
+              <xs:element name="Message" type="xs:string" minOccurs="0" />
+              <xs:element name="State" type="xs:int" minOccurs="0" />
+              <xs:element name="Priority" type="xs:int" minOccurs="0" />
+              <xs:element name="PriorityText" type="xs:string" minOccurs="0" />
+              <xs:element name="RaisedLocal" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="ClearedLocal" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="DurationText" type="xs:string" minOccurs="0" />
+              <xs:element name="AckedBy" type="xs:string" minOccurs="0" />
+              <xs:element name="AckedLocal" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="Status" type="xs:string" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+
+        <xs:element name="Audit">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="RowNo" type="xs:int" minOccurs="0" />
+              <xs:element name="TimestampLocal" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="UserName" type="xs:string" minOccurs="0" />
+              <xs:element name="Action" type="xs:string" minOccurs="0" />
+              <xs:element name="Reason" type="xs:string" minOccurs="0" />
+              <xs:element name="OldValue" type="xs:string" minOccurs="0" />
+              <xs:element name="NewValue" type="xs:string" minOccurs="0" />
+              <xs:element name="Comment" type="xs:string" minOccurs="0" />
+              <xs:element name="ElectronicSignature" type="xs:string" minOccurs="0" />
+              <xs:element name="SignatureHash" type="xs:string" minOccurs="0" />
+              <xs:element name="PreviousHash" type="xs:string" minOccurs="0" />
+              <xs:element name="ChainStatus" type="xs:string" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+
+        <xs:element name="Trends">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Machine" type="xs:string" minOccurs="0" />
+              <xs:element name="TagName" type="xs:string" minOccurs="0" />
+              <xs:element name="SampleLocal" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="Value" type="xs:double" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+
+      </xs:choice>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

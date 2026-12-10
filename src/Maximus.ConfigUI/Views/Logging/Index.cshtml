@@ -1,0 +1,90 @@
+@model LoggingConfiguration
+@{
+    ViewData["Title"] = "Data Logging";
+    var levels = ViewBag.Levels as string[] ?? Array.Empty<string>();
+}
+<h1>Data Logging Configuration</h1>
+<p class="lead">Which sinks are active, where they write, how long data is kept, and how the pipeline batches it.</p>
+
+<form asp-action="Save" method="post" class="card">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="CreatedAtUtc" />
+    <input type="hidden" asp-for="CreatedBy" />
+    <input type="hidden" asp-for="IsActive" />
+
+    <h2>CSV tag logging</h2>
+    <div class="row4">
+        <div>
+            <label>Enabled</label>
+            <label style="font-weight:400"><input asp-for="CsvEnabled" type="checkbox" /> Write daily CSV</label>
+        </div>
+        <div><label asp-for="CsvDirectory">Directory</label><input asp-for="CsvDirectory" /></div>
+        <div>
+            <label asp-for="CsvFilePattern">File pattern</label>
+            <input asp-for="CsvFilePattern" />
+            <div class="hint">yyyyMMdd → 20260713.csv</div>
+        </div>
+        <div><label asp-for="CsvRetentionDays">Retention (days)</label><input asp-for="CsvRetentionDays" type="number" /></div>
+    </div>
+    <label style="font-weight:400"><input asp-for="CsvWriteHeader" type="checkbox" /> Write header row</label>
+    <div class="hint">Columns: Timestamp, Machine, TagName, Value, Quality, SourceTimestamp, Status</div>
+
+    <h2>SQL history (TagHistory)</h2>
+    <div class="row3">
+        <div>
+            <label>Enabled</label>
+            <label style="font-weight:400"><input asp-for="SqlHistoryEnabled" type="checkbox" /> Historise to SQL</label>
+        </div>
+        <div>
+            <label>Deadband</label>
+            <label style="font-weight:400"><input asp-for="SqlDeadbandOnly" type="checkbox" /> Only log changes beyond deadband</label>
+        </div>
+        <div><label asp-for="SqlRetentionDays">Retention (days)</label><input asp-for="SqlRetentionDays" type="number" /></div>
+    </div>
+
+    <h2>Service logging (Serilog)</h2>
+    <div class="row4">
+        <div>
+            <label asp-for="MinimumLevel">Minimum level</label>
+            <select asp-for="MinimumLevel">
+                @foreach (var l in levels) { <option value="@l" selected="@(Model.MinimumLevel == l)">@l</option> }
+            </select>
+        </div>
+        <div><label asp-for="LogDirectory">Log directory</label><input asp-for="LogDirectory" /></div>
+        <div><label asp-for="LogRetentionDays">Retention (days)</label><input asp-for="LogRetentionDays" type="number" /></div>
+        <div>
+            <label>Sinks</label>
+            <label style="font-weight:400"><input asp-for="FileLogEnabled" type="checkbox" /> Rolling file</label>
+            <label style="font-weight:400"><input asp-for="JsonLogEnabled" type="checkbox" /> JSON file</label>
+            <label style="font-weight:400"><input asp-for="EventLogEnabled" type="checkbox" /> Windows Event Log</label>
+            <label style="font-weight:400"><input asp-for="SqlServiceLogEnabled" type="checkbox" /> SQL ServiceLog table</label>
+        </div>
+    </div>
+
+    <h2>Pipeline</h2>
+    <div class="row4">
+        <div>
+            <label asp-for="BatchSize">Batch size</label>
+            <input asp-for="BatchSize" type="number" />
+            <div class="hint">Rows per bulk insert</div>
+        </div>
+        <div>
+            <label asp-for="BatchFlushIntervalMs">Flush interval (ms)</label>
+            <input asp-for="BatchFlushIntervalMs" type="number" />
+            <div class="hint">Max wait for a partial batch</div>
+        </div>
+        <div>
+            <label asp-for="WriterParallelism">Writer parallelism</label>
+            <input asp-for="WriterParallelism" type="number" />
+        </div>
+        <div>
+            <label>Reliability</label>
+            <label style="font-weight:400"><input asp-for="StoreAndForward" type="checkbox" /> Store &amp; forward on DB outage</label>
+        </div>
+    </div>
+
+    <div style="margin-top:20px">
+        <button class="btn btn-primary" type="submit">Save</button>
+    </div>
+</form>

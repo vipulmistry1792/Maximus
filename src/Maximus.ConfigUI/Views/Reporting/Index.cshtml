@@ -1,0 +1,462 @@
+@model DesktopSettingsModel
+@{
+    ViewData["Title"] = "Reporting";
+    var skins = ViewBag.Skins as string[] ?? Array.Empty<string>();
+    var pageSizes = ViewBag.PageSizes as string[] ?? Array.Empty<string>();
+    var providers = ViewBag.Providers as string[] ?? Array.Empty<string>();
+}
+
+<h1>Batch Reporting Desktop &mdash; Settings</h1>
+<p class="lead">
+    Edits <code>appsettings.json</code> for <strong>Maximus.Reporting.Desktop</strong>, the batch
+    report application. Unknown keys in the file are preserved, a timestamped backup is taken
+    before every save, and the file is written atomically so a failed write cannot leave the
+    application unable to start.
+</p>
+
+<div class="alert err" style="background:#fffbeb;border-color:#fcd34d;color:#78350f">
+    <strong>The reporting application must be restarted</strong> after a save. It binds these
+    sections once into singletons at startup, so a running instance keeps the values it started with.
+</div>
+
+@* ---------------------------------------------------------------- file locator *@
+<div class="card">
+    <h2>File</h2>
+    <form method="get" asp-action="Index" class="row">
+        <div style="flex:3">
+            <label for="path">Path to the desktop appsettings.json</label>
+            <input type="text" id="path" name="path" value="@Model.FilePath"
+                   placeholder="C:\CCS\Reporting\appsettings.json" />
+            <div class="hint">
+                Set permanently with <code>ConfigUI:DesktopAppSettingsPath</code> in this site&rsquo;s
+                own appsettings.json, or the <code>CCS_DESKTOP_APPSETTINGS</code> environment variable.
+            </div>
+        </div>
+        <div style="flex:1;align-self:end">
+            <button class="btn btn-secondary" type="submit">Load</button>
+        </div>
+    </form>
+
+    @if (Model.FileExists)
+    {
+        <p class="muted">
+            Last written @(Model.LastWriteUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "?") UTC.
+        </p>
+    }
+    else
+    {
+        <div class="alert err">
+            <strong>No file loaded.</strong>
+            @if (string.IsNullOrWhiteSpace(Model.FilePath))
+            {
+                <text>Nothing was found at any of the paths below. Type the correct path above and press Load.</text>
+            }
+            else
+            {
+                <text>Nothing at <code>@Model.FilePath</code>. Saving will create it with the values below.</text>
+            }
+            @if (Model.ProbedPaths.Count > 0)
+            {
+                <ul>
+                    @foreach (var p in Model.ProbedPaths) { <li><code>@p</code></li> }
+                </ul>
+            }
+        </div>
+    }
+
+    @if (Model.Backups.Count > 0)
+    {
+        <h2>Backups</h2>
+        <p class="muted">Newest first. Restoring takes a fresh backup of the current file first.</p>
+        <table>
+            <thead><tr><th>Backup</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var b in Model.Backups)
+            {
+                <tr>
+                    <td><code>@System.IO.Path.GetFileName(b)</code></td>
+                    <td style="white-space:nowrap">
+                        <form asp-action="RestoreBackup" method="post" class="inline"
+                              onsubmit="return confirm('Restore this backup over the live file?');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="filePath" value="@Model.FilePath" />
+                            <input type="hidden" name="backup" value="@b" />
+                            <button class="btn btn-sm btn-secondary" type="submit">Restore</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>
+
+@if (Model.Warnings.Count > 0)
+{
+    <div class="alert err" style="background:#fffbeb;border-color:#fcd34d;color:#78350f">
+        <strong>Worth checking:</strong>
+        <ul>
+            @foreach (var w in Model.Warnings) { <li>@w</li> }
+        </ul>
+    </div>
+}
+
+@* ---------------------------------------------------------------- main form *@
+<form asp-action="Save" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="FilePath" />
+
+    @* ============================================================ Ccs:Database *@
+    <div class="card">
+        <h2>Ccs:Database &mdash; the CCS platform database</h2>
+        <p class="muted">
+            Batch records, alarms and trends written by this service. Its <code>AlarmHistory</code>
+            is stamped on the operator&rsquo;s <strong>local</strong> clock, which is why the alarm
+            offset here is normally 0.
+        </p>
+
+        <div class="row4">
+            <div>
+                <label asp-for="Database.Provider">Provider</label>
+                <select asp-for="Database.Provider">
+                    @foreach (var p in providers)
+                    { <option value="@p" selected="@(Model.Database.Provider == p)">@p</option> }
+                </select>
+            </div>
+            <div style="flex:3">
+                <label asp-for="Database.ConnectionString">Connection string</label>
+                <input asp-for="Database.ConnectionString" />
+            </div>
+            <div>
+                <label asp-for="Database.CommandTimeoutSeconds">Command timeout (s)</label>
+                <input asp-for="Database.CommandTimeoutSeconds" type="number" min="1" />
+            </div>
+        </div>
+        <button class="btn btn-sm btn-secondary" type="submit"
+                formaction="@Url.Action("TestConnection")" name="which" value="data">
+            Test this connection
+        </button>
+
+        <div class="row">
+            <div>
+                <label asp-for="Database.AlarmOffsetMinutes">Alarm offset (minutes)</label>
+                <input asp-for="Database.AlarmOffsetMinutes" type="number" />
+                <div class="hint">Added to the batch window before querying alarms. 0 for this platform.</div>
+            </div>
+            <div>
+                <label asp-for="Database.TrendOffsetMinutes">Trend offset (minutes)</label>
+                <input asp-for="Database.TrendOffsetMinutes" type="number" />
+            </div>
+        </div>
+
+        <label asp-for="Database.AlarmsQuery">Batch alarms query</label>
+        <textarea asp-for="Database.AlarmsQuery" rows="5"></textarea>
+        <div class="hint">
+            Read-only. Parameters: <code>@("@BatchStart")</code>, <code>@("@BatchStop")</code>,
+            <code>@("@OffsetMinutes")</code>, <code>@("@MaxRows")</code>.
+            Project the aliases <code>[Date] [Time] [Type] [Status] [Message text]</code> &mdash;
+            the report binds columns by name.
+        </div>
+
+        <label asp-for="Database.TrendsQuery">Batch trends query</label>
+        <textarea asp-for="Database.TrendsQuery" rows="5"></textarea>
+        <div class="hint">
+            Project <code>[Tag] [Time] [Value]</code>. Use <code>TOP (@("@MaxRows"))</code> so the
+            row cap below actually applies.
+        </div>
+
+        <div class="row3">
+            <div>
+                <label asp-for="Database.MaxTrendRows">Max trend rows</label>
+                <input asp-for="Database.MaxTrendRows" type="number" min="0" />
+            </div>
+            <div>
+                <label asp-for="Database.MaxTrendSeries">Max trend series</label>
+                <input asp-for="Database.MaxTrendSeries" type="number" min="0" />
+                <div class="hint">More than about a dozen lines on one chart is unreadable in print.</div>
+            </div>
+            <div>
+                <label asp-for="Database.TrendTagOrderText">Trend tag order</label>
+                <textarea asp-for="Database.TrendTagOrderText" rows="4"
+                          placeholder="Maximus.Pressure&#10;Maximus.Temperature"></textarea>
+                <div class="hint">One tag per line; sets the plot and legend order. Blank = as returned.</div>
+            </div>
+        </div>
+    </div>
+
+    @* ======================================================= Ccs:AuditDatabase *@
+    <div class="card">
+        <h2>Ccs:AuditDatabase &mdash; the WinCC audit database</h2>
+        <p class="muted">
+            A <strong>different</strong> database and a <strong>different</strong> clock:
+            <code>cl_traildata</code> stores UTC, so an IST site needs an offset of <code>-330</code>.
+            Getting this wrong is the usual cause of a blank audit page on the report.
+        </p>
+
+        <label style="font-weight:400"><input asp-for="Audit.Enabled" type="checkbox" /> Enabled</label>
+
+        <div class="row4">
+            <div>
+                <label asp-for="Audit.Provider">Provider</label>
+                <select asp-for="Audit.Provider">
+                    @foreach (var p in providers)
+                    { <option value="@p" selected="@(Model.Audit.Provider == p)">@p</option> }
+                </select>
+            </div>
+            <div style="flex:3">
+                <label asp-for="Audit.ConnectionString">Connection string</label>
+                <input asp-for="Audit.ConnectionString" />
+            </div>
+            <div>
+                <label asp-for="Audit.CommandTimeoutSeconds">Command timeout (s)</label>
+                <input asp-for="Audit.CommandTimeoutSeconds" type="number" min="1" />
+            </div>
+        </div>
+        <button class="btn btn-sm btn-secondary" type="submit"
+                formaction="@Url.Action("TestConnection")" name="which" value="audit">
+            Test this connection
+        </button>
+
+        <div class="row">
+            <div>
+                <label asp-for="Audit.UtcOffsetMinutes">UTC offset (minutes)</label>
+                <input asp-for="Audit.UtcOffsetMinutes" type="number" />
+                <div class="hint">-330 for IST. Applied to the batch window before it hits the audit query.</div>
+            </div>
+            <div>
+                <label asp-for="Audit.MaxTrendRows">Max trend rows</label>
+                <input asp-for="Audit.MaxTrendRows" type="number" min="0" />
+            </div>
+        </div>
+
+        <label asp-for="Audit.AuditQuery">Audit trail query</label>
+        <textarea asp-for="Audit.AuditQuery" rows="5"></textarea>
+        <div class="hint">
+            Project <code>[Date] [Time] [Event] [Old Value] [New Value] [User]</code>.
+            Parameters: <code>@("@AuditStart")</code>, <code>@("@AuditStop")</code>,
+            <code>@("@OffsetMinutes")</code>.
+        </div>
+
+        <label asp-for="Audit.AlarmsQuery">Alarms query (audit database)</label>
+        <textarea asp-for="Audit.AlarmsQuery" rows="4"></textarea>
+        <div class="hint">Leave blank unless alarms are read from the WinCC archive instead of this platform.</div>
+
+        <label asp-for="Audit.TrendsQuery">Trends query (audit database)</label>
+        <textarea asp-for="Audit.TrendsQuery" rows="4"></textarea>
+        <div class="hint">Leave blank unless trends come from the WinCC tag logging archive.</div>
+    </div>
+
+    @* =========================================================== Ccs:Reporting *@
+    <div class="card">
+        <h2>Ccs:Reporting &mdash; identity</h2>
+        <p class="muted">Printed on the cover page and in the page header of every report.</p>
+
+        <div class="row3">
+            <div>
+                <label asp-for="Reporting.CompanyName">Company</label>
+                <input asp-for="Reporting.CompanyName" />
+            </div>
+            <div>
+                <label asp-for="Reporting.SiteName">Site</label>
+                <input asp-for="Reporting.SiteName" />
+            </div>
+            <div>
+                <label asp-for="Reporting.SystemName">System</label>
+                <input asp-for="Reporting.SystemName" />
+            </div>
+        </div>
+
+        <div class="row4">
+            <div>
+                <label asp-for="Reporting.MachineModel">Machine model</label>
+                <input asp-for="Reporting.MachineModel" />
+            </div>
+            <div>
+                <label asp-for="Reporting.SerialNumber">Serial number</label>
+                <input asp-for="Reporting.SerialNumber" />
+            </div>
+            <div>
+                <label asp-for="Reporting.PageHeaderModelCaption">Header caption for the model</label>
+                <input asp-for="Reporting.PageHeaderModelCaption" />
+            </div>
+            <div>
+                <label asp-for="Reporting.LogoPath">Logo path</label>
+                <input asp-for="Reporting.LogoPath" placeholder="(none)" />
+                <div class="hint">Path on the reporting PC. Blank = no logo block on the cover.</div>
+            </div>
+            <div>
+                <label>Logo placement</label>
+                <label style="font-weight:400"><input asp-for="Reporting.ShowLogoInPageHeader" type="checkbox" /> Repeat on every page header</label>
+                <label asp-for="Reporting.LogoHeaderHeight">Header height (1/100 in)</label>
+                <input asp-for="Reporting.LogoHeaderHeight" type="number" min="1" />
+                <label asp-for="Reporting.LogoHeaderWidth">Header width (1/100 in)</label>
+                <input asp-for="Reporting.LogoHeaderWidth" type="number" min="1" />
+                <label asp-for="Reporting.LogoCoverHeight">Cover height (1/100 in)</label>
+                <input asp-for="Reporting.LogoCoverHeight" type="number" min="1" />
+                <label asp-for="Reporting.LogoCoverWidth">Cover width (1/100 in)</label>
+                <input asp-for="Reporting.LogoCoverWidth" type="number" min="1" />
+            </div>
+        </div>
+
+        <div class="row">
+            <div>
+                <label asp-for="Reporting.EquipmentNamesText">Equipment name by recipe type</label>
+                <textarea asp-for="Reporting.EquipmentNamesText" rows="5"
+                          placeholder="Production=High Pressure Homogenizer&#10;CIP=CIP Skid"></textarea>
+                <div class="hint">
+                    One <code>RecipeType=Name</code> per line. The recipe type comes from the batch
+                    record, so Production, CIP, SIP and Drain reports can each name their own equipment.
+                </div>
+            </div>
+            <div>
+                <label asp-for="Reporting.DefaultEquipmentName">Default equipment name</label>
+                <input asp-for="Reporting.DefaultEquipmentName" />
+                <div class="hint">Used when the recipe type is not in the list above.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Layout</h2>
+        <div class="row4">
+            <div>
+                <label>Pages</label>
+                <label style="font-weight:400"><input asp-for="Reporting.PrintCoverPage" type="checkbox" /> Cover page</label>
+                <label style="font-weight:400"><input asp-for="Reporting.ShowEmptySections" type="checkbox" /> Show empty sections</label>
+                <div class="hint">
+                    Keep empty sections on: a section that is present and states &ldquo;no data&rdquo;
+                    is evidence; a section that silently vanished is a gap a reviewer cannot audit.
+                </div>
+            </div>
+            <div>
+                <label>Page breaks</label>
+                <label style="font-weight:400"><input asp-for="Reporting.PageBreakBeforeAlarms" type="checkbox" /> Before alarms</label>
+                <label style="font-weight:400"><input asp-for="Reporting.PageBreakBeforeAudit" type="checkbox" /> Before audit trail</label>
+                <label style="font-weight:400"><input asp-for="Reporting.PageBreakBeforeSetpoints" type="checkbox" /> Before setpoints</label>
+            </div>
+            <div>
+                <label>Trends</label>
+                <label style="font-weight:400"><input asp-for="Reporting.ShowTrendCharts" type="checkbox" /> Show trend charts</label>
+                <label asp-for="Reporting.TrendChartHeight">Chart height (px)</label>
+                <input asp-for="Reporting.TrendChartHeight" type="number" step="1" min="1" />
+            </div>
+            <div>
+                <label asp-for="Reporting.NoDataText">&ldquo;No data&rdquo; text</label>
+                <input asp-for="Reporting.NoDataText" />
+                <label asp-for="Reporting.SetpointColumnsPerRow">Setpoint columns per row</label>
+                <input asp-for="Reporting.SetpointColumnsPerRow" type="number" min="1" max="10" />
+            </div>
+        </div>
+
+        <label asp-for="Reporting.TagDescriptionsText">Tag descriptions</label>
+        <textarea asp-for="Reporting.TagDescriptionsText" rows="6"
+                  placeholder="Maximus.Pressure=Homogenising pressure&#10;Maximus.Temp_Out=Outlet temperature"></textarea>
+        <div class="hint">
+            One <code>TAG=Description</code> per line. Replaces the raw tag name wherever it is
+            printed, so the report reads in plant language rather than in tag names.
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Units and formats</h2>
+        <div class="row4">
+            <div>
+                <label asp-for="Reporting.TemperatureUnits">Temperature</label>
+                <input asp-for="Reporting.TemperatureUnits" />
+            </div>
+            <div>
+                <label asp-for="Reporting.PressureUnits">Pressure</label>
+                <input asp-for="Reporting.PressureUnits" />
+            </div>
+            <div>
+                <label asp-for="Reporting.FlowUnits">Flow</label>
+                <input asp-for="Reporting.FlowUnits" />
+            </div>
+            <div>
+                <label asp-for="Reporting.DurationUnits">Duration</label>
+                <input asp-for="Reporting.DurationUnits" />
+            </div>
+        </div>
+        <div class="row4">
+            <div>
+                <label asp-for="Reporting.DateFormat">Date format</label>
+                <input asp-for="Reporting.DateFormat" />
+            </div>
+            <div>
+                <label asp-for="Reporting.TimeFormat">Time format</label>
+                <input asp-for="Reporting.TimeFormat" />
+            </div>
+            <div>
+                <label asp-for="Reporting.DateTimeFormat">Date-time format</label>
+                <input asp-for="Reporting.DateTimeFormat" />
+            </div>
+            <div>
+                <label asp-for="Reporting.NumberFormat">Number format</label>
+                <input asp-for="Reporting.NumberFormat" />
+                <div class="hint">.NET format strings. Checked before saving.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Application and folders</h2>
+        <div class="row4">
+            <div>
+                <label asp-for="Reporting.Skin">Skin</label>
+                <input asp-for="Reporting.Skin" list="skinList" />
+                <datalist id="skinList">
+                    @foreach (var s in skins) { <option value="@s"></option> }
+                </datalist>
+            </div>
+            <div>
+                <label asp-for="Reporting.PageSize">Page size</label>
+                <input asp-for="Reporting.PageSize" list="pageSizeList" />
+                <datalist id="pageSizeList">
+                    @foreach (var s in pageSizes) { <option value="@s"></option> }
+                </datalist>
+            </div>
+            <div>
+                <label asp-for="Reporting.TemplateDirectory">Template folder</label>
+                <input asp-for="Reporting.TemplateDirectory" />
+            </div>
+            <div>
+                <label asp-for="Reporting.ExportDirectory">Export folder</label>
+                <input asp-for="Reporting.ExportDirectory" />
+            </div>
+        </div>
+        <div class="row">
+            <div>
+                <label asp-for="Reporting.DataSetDirectory">Dataset folder</label>
+                <input asp-for="Reporting.DataSetDirectory" />
+            </div>
+            <div style="align-self:end">
+                <label style="font-weight:400">
+                    <input asp-for="Reporting.ExportDataSetOnGenerate" type="checkbox" />
+                    Export the dataset alongside every report
+                </label>
+                <div class="hint">Useful while commissioning a template; noisy in routine production.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>21 CFR Part 11</h2>
+        <label style="font-weight:400">
+            <input asp-for="Reporting.RequireSignOff" type="checkbox" />
+            Require sign-off before a report is considered approved
+        </label>
+        <label style="font-weight:400">
+            <input asp-for="Reporting.DraftWatermarkUntilApproved" type="checkbox" />
+            Print a DRAFT watermark until it is approved
+        </label>
+        <div class="hint">
+            Leave both on. Without the watermark an unapproved report is indistinguishable from an
+            approved one once it leaves the screen.
+        </div>
+    </div>
+
+    <div class="actions">
+        <div class="muted">Writes to <code>@(string.IsNullOrWhiteSpace(Model.FilePath) ? "(no path set)" : Model.FilePath)</code></div>
+        <button class="btn btn-primary" type="submit">Save settings</button>
+    </div>
+</form>

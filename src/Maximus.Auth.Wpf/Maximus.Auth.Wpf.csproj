@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0-windows;net48</TargetFrameworks>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Maximus.Auth.Wpf</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Maximus.Auth.Core\Maximus.Auth.Core.csproj" />
+    <ProjectReference Include="..\Maximus.Auth.Infrastructure\Maximus.Auth.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
+

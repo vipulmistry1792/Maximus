@@ -1,0 +1,376 @@
+@model TagWriteMapping
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Add mapping" : "Edit mapping";
+    var tags = ViewBag.Tags as List<string> ?? new();
+    var ops = ViewBag.Operations as string[] ?? Array.Empty<string>();
+    var trigs = ViewBag.Triggers as string[] ?? Array.Empty<string>();
+    var aggs = ViewBag.Aggregates as string[] ?? Array.Empty<string>();
+    var tables = ViewBag.TargetTables as IReadOnlyList<string> ?? new List<string>();
+}
+<h1>@ViewData["Title"]</h1>
+<p class="lead">Pick the source tag, the destination table and column, and when the write happens.</p>
+
+<form asp-action="Save" method="post" class="card">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="CreatedAtUtc" />
+    <input type="hidden" asp-for="CreatedBy" />
+
+    <label asp-for="Name">Mapping name</label>
+    <input asp-for="Name" placeholder="Prod batch — PT01 average" />
+
+    <h2>Source</h2>
+    <div class="row">
+        <div>
+            <label asp-for="TagKey">Source tag</label>
+            <select asp-for="TagKey" class="searchable-tag-select" data-placeholder="— select a tag —">
+                <option value="">— select a tag —</option>
+                @foreach (var t in tags) { <option value="@t" selected="@(Model.TagKey == t)">@t</option> }
+            </select>
+            <div class="hint">Type to search by any part of the tag name (e.g. Speed, Motor, Batch).</div>
+        </div>
+        <div>
+            <label asp-for="Aggregate">Value to write</label>
+            <select asp-for="Aggregate">
+                @foreach (var a in aggs) { <option value="@a" selected="@(Model.Aggregate == a)">@a</option> }
+            </select>
+            <div class="hint">Last = the current value. Min/Max/Avg accumulate between triggers (the WinCC summary model).</div>
+        </div>
+    </div>
+
+    <h2>Destination</h2>
+    <div class="row3">
+        <div>
+            <label asp-for="TargetTable">Target table</label>
+            <select asp-for="TargetTable" id="TargetTableSelect" onchange="loadSingleTableColumns(this.value)">
+                <option value="">— select —</option>
+                @foreach (var t in tables) { <option value="@t" selected="@(Model.TargetTable == t)">@t</option> }
+            </select>
+        </div>
+        <div>
+            <label asp-for="TargetColumn">Target column</label>
+            <input asp-for="TargetColumn" list="targetColumnSuggestions" placeholder="PT01_Avg" />
+            <datalist id="targetColumnSuggestions"></datalist>
+            <div class="hint" id="singleColHint">Select a target table to auto-load column suggestions.</div>
+        </div>
+        <div>
+            <label asp-for="Operation">Operation</label>
+            <select asp-for="Operation" id="op">
+                @foreach (var o in ops) { <option value="@o" selected="@(Model.Operation == o)">@o</option> }
+            </select>
+            <div class="hint">Insert = new row · Update = existing row · Upsert = update, else insert</div>
+        </div>
+    </div>
+
+    <div style="margin: 12px 0; padding: 12px; background: rgba(79, 195, 247, 0.06); border: 1px solid rgba(79, 195, 247, 0.25); border-radius: 6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+                <strong style="color:#0288d1;">🔄 WinCC Redundant Server Pair Support:</strong>
+                <span class="hint" style="display:inline; margin-left:8px;">Running WinCC Server A &amp; Server B? Use Upsert mode with duplicate guard to guarantee zero duplicate batch rows.</span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnWinCcRedundancyPreset">Set WinCC Redundancy (Upsert + Idempotency)</button>
+        </div>
+    </div>
+
+    <div id="keyfields" class="row">
+        <div>
+            <label asp-for="KeyColumn">Key column(s) — Update / Upsert</label>
+            <input asp-for="KeyColumn" id="KeyColumn" placeholder="BatchId,LotNo,ChargeNo" />
+            <div class="hint">
+                Comma-separated for a composite key. Must line up <strong>positionally</strong> with
+                the key tags on the right. Use the full batch identity — keying on
+                <code>BatchId</code> alone can stamp the wrong batch.
+            </div>
+        </div>
+        <div>
+            <label asp-for="KeyTagKey">Key value(s) from tag(s)</label>
+            <input asp-for="KeyTagKey" placeholder="Maximus.BatchID,Maximus.SummaryLotNo,Maximus.SummaryChargeNo" />
+            <div class="hint">
+                Comma-separated, one per key column, in the same order. Same count as above or the
+                mapping is rejected.
+            </div>
+        </div>
+    </div>
+
+    <label asp-for="IdempotencyColumns">Idempotency columns (duplicate guard)</label>
+    <input asp-for="IdempotencyColumns" placeholder="Batch_ID,StartTime" />
+    <div class="hint">
+        Before inserting, skip if a row already matches on these columns. <strong>Set this on every
+        batch record.</strong> It prevents a duplicate when the row committed but the trigger-reset
+        write back to the PLC failed and the PLC re-fired. Leave blank for alarm/event rows, where
+        repeats are legitimate.
+    </div>
+
+    <label asp-for="SourceType">Value source</label>
+    <select asp-for="SourceType">
+        @foreach (var st in new[]{"Tag","Constant","Now"}) { <option value="@st" selected="@(Model.SourceType == st)">@st</option> }
+    </select>
+    <div class="hint">Tag = read it · Constant = fixed literal (e.g. 'Pending') · Now = one timestamp shared by every 'Now' column in the row</div>
+
+    <div class="row">
+        <div><label asp-for="ConstantValue">Constant value</label><input asp-for="ConstantValue" placeholder="Pending" /></div>
+        <div><label asp-for="TimestampFormat">Timestamp format</label><input asp-for="TimestampFormat" placeholder="yyyy-MM-dd HH:mm:ss" /></div>
+    </div>
+
+    <label asp-for="RowGroup">Row group (optional)</label>
+    <input asp-for="RowGroup" placeholder="ProdBatch" />
+    <div class="hint">Mappings sharing this group + table are combined into <strong>one</strong> row.</div>
+
+    <h2>When to write</h2>
+    <div class="row3">
+        <div>
+            <label asp-for="Trigger">Trigger</label>
+            <select asp-for="Trigger" id="trig">
+                @foreach (var t in trigs) { <option value="@t" selected="@(Model.Trigger == t)">@t</option> }
+            </select>
+        </div>
+        <div id="intervalbox">
+            <label asp-for="IntervalMs">Interval (ms)</label>
+            <input asp-for="IntervalMs" type="number" />
+
+            <label asp-for="IntervalTagKey">…or read the period from a tag</label>
+            <select asp-for="IntervalTagKey" class="searchable-tag-select" data-placeholder="— use the fixed interval above —">
+                <option value="">— use the fixed interval above —</option>
+                @foreach (var t in tags)
+                {
+                    <option value="@t" selected="@(Model.IntervalTagKey == t)">@t</option>
+                }
+            </select>
+            <select asp-for="IntervalTagUnit">
+                @foreach (var u in new[] { "Seconds", "Milliseconds", "Minutes" })
+                {
+                    <option value="@u" selected="@(Model.IntervalTagUnit == u)">@u</option>
+                }
+            </select>
+            <div class="hint">When set, the live tag value overrides the fixed interval.</div>
+        </div>
+        <div id="trigbox">
+            <label asp-for="TriggerTagKey" id="trigTagLabel">Trigger tag</label>
+            <select asp-for="TriggerTagKey" class="searchable-tag-select" data-placeholder="— none —">
+                <option value="">— none —</option>
+                @foreach (var t in tags) { <option value="@t" selected="@(Model.TriggerTagKey == t)">@t</option> }
+            </select>
+            <div class="hint" id="trigTagHint"></div>
+            <label asp-for="TriggerEdgeMode" style="margin-top:8px;">Edge / Change Mode</label>
+            <select asp-for="TriggerEdgeMode" id="TriggerEdgeMode">
+                <option value="AnyChange" selected="@(Model.TriggerEdgeMode == "AnyChange" || (Model.Trigger == "OnChange" && string.IsNullOrWhiteSpace(Model.TriggerEdgeMode)))">Any Value Change</option>
+                <option value="Rising" selected="@(Model.TriggerEdgeMode == "Rising" || (Model.Trigger != "OnChange" && string.IsNullOrWhiteSpace(Model.TriggerEdgeMode)))">Rising Edge (0 &rarr; 1)</option>
+                <option value="Falling" selected="@(Model.TriggerEdgeMode == "Falling")">Falling Edge (1 &rarr; 0)</option>
+                <option value="RisingAndFalling" selected="@(Model.TriggerEdgeMode == "RisingAndFalling")">Both Edges (0 &harr; 1)</option>
+            </select>
+        </div>
+    </div>
+
+    <div id="enablegatebox" style="margin-top:10px;padding:12px;border-radius:6px;background:var(--bg-subtle, #f8f9fa);border:1px solid var(--line);">
+        <div style="font-weight:600;font-size:13px;margin-bottom:6px">
+            Enable / State Gate (Optional)
+            <span class="hint" style="font-size:12px;font-weight:normal;display:inline;margin-left:6px">Logs only when this tag matches (for OnInterval &amp; OnChange)</span>
+        </div>
+        <div class="row">
+            <div>
+                <label asp-for="EnableTagKey">Enable / State tag</label>
+                <select asp-for="EnableTagKey" class="searchable-tag-select" data-placeholder="— always enabled —">
+                    <option value="">— always enabled —</option>
+                    @foreach (var t in tags)
+                    {
+                        <option value="@t" selected="@(Model.EnableTagKey == t)">
+                            @t
+                        </option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label asp-for="EnableTagValue">Enable value (blank = Boolean true)</label>
+                <input asp-for="EnableTagValue"
+                       type="number"
+                       step="any"
+                       placeholder="e.g. 5 or leave blank" />
+            </div>
+        </div>
+        <div class="hint">
+            Logging runs only when the Enable / State tag equals this value (Example: State = 5 means logging is active).
+            Leave Enable value blank for Boolean true/false behaviour. Pauses while this tag is false or Bad.
+        </div>
+
+        <hr style="margin:12px 0;border:none;border-top:1px solid var(--line);" />
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+            <strong style="font-size:13px">Multi-Condition Gate Rules (AND / OR)</strong>
+            <div style="display:flex;gap:8px;align-items:center">
+                <label asp-for="ConditionLogic" style="margin:0;font-size:12px">Logic:</label>
+                <select asp-for="ConditionLogic" style="width:auto;padding:3px 8px">
+                    <option value="AND" selected="@(Model.ConditionLogic != "OR")">ALL must match (AND)</option>
+                    <option value="OR" selected="@(Model.ConditionLogic == "OR")">ANY matches (OR)</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="addSingleCondRow()">+ Add Condition</button>
+            </div>
+        </div>
+        <input type="hidden" asp-for="ConditionsJson" id="ConditionsJsonInput" />
+        <div id="singleCondList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px"></div>
+
+        <div class="row4" style="margin-top:8px">
+            <div>
+                <label asp-for="DwellMs">Dwell Time (ms)</label>
+                <input asp-for="DwellMs" type="number" min="0" placeholder="0" />
+                <div class="hint">Hold true duration before firing</div>
+            </div>
+            <div>
+                <label asp-for="CooldownMs">Cooldown (ms)</label>
+                <input asp-for="CooldownMs" type="number" min="0" placeholder="0" />
+                <div class="hint">Min gap between writes</div>
+            </div>
+            <div>
+                <label asp-for="HeartbeatIntervalMs">Heartbeat (ms, OnChange)</label>
+                <input asp-for="HeartbeatIntervalMs" type="number" min="0" placeholder="0" />
+                <div class="hint">Force write if unchanged (0=off)</div>
+            </div>
+            <div>
+                <label>Startup Safety</label>
+                <label style="font-weight:400"><input asp-for="SuppressStartupEdge" type="checkbox" /> Suppress startup edge</label>
+            </div>
+        </div>
+    </div>
+
+    <h2>Transform</h2>
+    <div class="row4">
+        <div><label asp-for="Scale">Scale (×)</label><input asp-for="Scale" type="number" step="any" /></div>
+        <div><label asp-for="Offset">Offset (+)</label><input asp-for="Offset" type="number" step="any" /></div>
+        <div><label asp-for="FormatString">Format string</label><input asp-for="FormatString" placeholder="0.00" /></div>
+        <div>
+            <label>Options</label>
+            <label style="font-weight:400"><input asp-for="GoodQualityOnly" type="checkbox" /> Good quality only</label>
+            <label style="font-weight:400"><input asp-for="Enabled" type="checkbox" /> Enabled</label>
+        </div>
+    </div>
+    <div class="hint">Written value = (tag value × Scale) + Offset</div>
+
+    <div style="margin-top:20px">
+        <button class="btn btn-primary" type="submit">Save</button>
+        <a class="btn btn-secondary" asp-action="Index">Cancel</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+    let prevTrig = document.getElementById('trig').value;
+    function upd(isUserChange = false) {
+      const op = document.getElementById('op').value;
+      const trig = document.getElementById('trig').value;
+      const isInterval = (trig === 'OnInterval');
+      const isEdgeTrigger = (trig === 'OnTrigger' || trig === 'OnBatchEnd');
+      const supportsGate = true;
+
+      document.getElementById('keyfields').style.display = (op === 'Update' || op === 'Upsert') ? '' : 'none';
+      document.getElementById('intervalbox').style.display = isInterval ? '' : 'none';
+      document.getElementById('trigbox').style.display = isEdgeTrigger ? '' : 'none';
+      document.getElementById('enablegatebox').style.display = supportsGate ? '' : 'none';
+
+      const lbl = document.getElementById('trigTagLabel');
+      const hint = document.getElementById('trigTagHint');
+      if (lbl && hint) {
+        lbl.textContent = 'Trigger tag';
+        hint.textContent = 'Required boolean or status tag that fires this write.';
+      }
+
+      if (isUserChange && prevTrig !== trig && isEdgeTrigger) {
+        const edgeSel = document.getElementById('TriggerEdgeMode');
+        if (edgeSel && edgeSel.value === 'AnyChange') {
+          edgeSel.value = 'Rising';
+        }
+      }
+      prevTrig = trig;
+    }
+    document.getElementById('op').addEventListener('change', () => upd(false));
+    document.getElementById('trig').addEventListener('change', () => upd(true));
+
+    const btnRedundancy = document.getElementById('btnWinCcRedundancyPreset');
+    if (btnRedundancy) {
+      btnRedundancy.addEventListener('click', function() {
+        document.getElementById('op').value = 'Upsert';
+        const idemp = document.getElementById('IdempotencyColumns');
+        if (idemp) idemp.value = 'BatchId,Machine';
+        const keyCol = document.getElementById('KeyColumn');
+        if (keyCol && !keyCol.value) keyCol.value = 'BatchId';
+        const keyTag = document.getElementById('KeyTagKey');
+        if (keyTag && !keyTag.value) keyTag.value = 'Maximus.BatchID';
+        upd();
+      });
+    }
+
+    async function loadSingleTableColumns(tableName) {
+      const dl = document.getElementById('targetColumnSuggestions');
+      const hint = document.getElementById('singleColHint');
+      if (!dl) return;
+      dl.innerHTML = '';
+      if (!tableName) {
+        if (hint) hint.textContent = 'Select a target table to auto-load column suggestions.';
+        return;
+      }
+      try {
+        const resp = await fetch(`/Mappings/GetTableColumns?table=${encodeURIComponent(tableName)}`);
+        if (!resp.ok) return;
+        const cols = await resp.json();
+        cols.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.columnName;
+          opt.label = `${c.columnName} (${c.dataType})`;
+          dl.appendChild(opt);
+        });
+        if (hint) hint.textContent = `${cols.length} SQL column suggestion(s) loaded for ${tableName}.`;
+      } catch { }
+    }
+
+    const initialTable = document.getElementById('TargetTableSelect')?.value;
+    if (initialTable) loadSingleTableColumns(initialTable);
+
+    upd();
+
+    // Multi-condition editor for single mapping
+    const allTagOptions = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(tags));
+    let singleConds = [];
+    try {
+        const rawC = document.getElementById('ConditionsJsonInput').value;
+        if (rawC) singleConds = JSON.parse(rawC) || [];
+    } catch { singleConds = []; }
+
+    function syncSingleCondsJson() {
+        const clean = singleConds.filter(c => (c.TagKey || '').trim() !== '');
+        document.getElementById('ConditionsJsonInput').value = clean.length > 0 ? JSON.stringify(clean) : '';
+    }
+
+    function addSingleCondRow() {
+        singleConds.push({ TagKey: '', Operator: '==', Value: '', Value2: '' });
+        renderSingleConds();
+    }
+
+    function removeSingleCondRow(idx) {
+        singleConds.splice(idx, 1);
+        renderSingleConds();
+        syncSingleCondsJson();
+    }
+
+    function renderSingleConds() {
+        const box = document.getElementById('singleCondList');
+        if (!box) return;
+        if (singleConds.length === 0) {
+            box.innerHTML = '<div class="hint" style="margin:0">No extra multi-condition rules. Click "+ Add Condition" to combine &gt;, &lt;, Between, In, etc.</div>';
+            return;
+        }
+        const ops = ['==', '!=', '>', '>=', '<', '<=', 'Between', 'In', 'NotIn'];
+        box.innerHTML = singleConds.map((c, i) => `
+            <div style="display:grid;grid-template-columns:2fr 110px 1fr 1fr 36px;gap:6px;align-items:center">
+                <select onchange="singleConds[${i}].TagKey=this.value;syncSingleCondsJson()">
+                    <option value="">— Select Tag —</option>
+                    ${allTagOptions.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${c.TagKey === t ? 'selected' : ''}>${t}</option>`).join('')}
+                </select>
+                <select onchange="singleConds[${i}].Operator=this.value;syncSingleCondsJson();renderSingleConds()">
+                    ${ops.map(op => `<option value="${op}" ${c.Operator === op ? 'selected' : ''}>${op}</option>`).join('')}
+                </select>
+                <input type="text" placeholder="Value (e.g. 2 or 1,2,3)" value="${(c.Value || '').replace(/"/g, '&quot;')}" oninput="singleConds[${i}].Value=this.value;syncSingleCondsJson()" />
+                <input type="text" placeholder="Value2 (Between)" value="${(c.Value2 || '').replace(/"/g, '&quot;')}" ${c.Operator === 'Between' ? '' : 'disabled'} oninput="singleConds[${i}].Value2=this.value;syncSingleCondsJson()" />
+                <button type="button" class="btn btn-danger btn-sm" onclick="removeSingleCondRow(${i})">&times;</button>
+            </div>
+        `).join('');
+    }
+    renderSingleConds();
+</script>
+}

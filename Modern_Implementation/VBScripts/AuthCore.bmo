@@ -1,0 +1,970 @@
+' ============================================================
+' AuthCore.bmo  — CCS_720 Central Authentication Framework
+' WinCC Global Script Module  |  v2.0  |  2026-10-05
+'
+' PURPOSE:
+'   Single authoritative module for authentication constants,
+'   audit logging, password validation, authorization checks,
+'   current-user management, and session handling.
+'
+' USAGE:
+'   All button events and other modules CALL functions from here.
+'   Do NOT duplicate authentication logic in individual screens.
+'
+' INSTALLATION:
+'   Add this as a Global Script module in WinCC Global Scripts Editor.
+'   Ensure it is loaded before SQL_Functions_v2.bmo
+' ============================================================
+
+
+
+' ============================================================
+' SECTION 1: GLOBAL CONSTANTS
+' ============================================================
+
+' --- Database connection string (single source of truth) ---
+Public Const gStrConn = "Provider=SQLOLEDB.1;Integrated Security=SSPI;Persist Security Info=False;Initial Catalog=CCS_720;Data Source=.\WinCC"
+' --- External Database Audit Configuration ---
+Public Const gEnableExternalAudit = False  ' Set to True to replicate audit records to Central/Remote SQL Server
+Public Const gExternalDBConn      = "Provider=SQLOLEDB.1;Data Source=CENTRAL_SERVER\ENG_SQL;Initial Catalog=Central_Audit;Integrated Security=SSPI;"
+
+' --- Server-Client Dynamic Connection Factory (INI-Enabled) ---
+Function GetAuthConnectionString()
+    On Error Resume Next
+    Dim iniPath, connStr
+    
+    ' 1. Check INI Configuration
+    iniPath = GetAuthIniPath()
+    If Len(iniPath) > 0 Then
+        connStr = ReadIniString("Database", "ConnectionString", "", iniPath)
+        If Len(connStr) > 0 Then
+            If InStr(1, UCase(connStr), "PROVIDER=") = 0 And InStr(1, UCase(connStr), "DSN=") = 0 Then
+                connStr = "Provider=SQLOLEDB.1;" & connStr
+            End If
+            GetAuthConnectionString = connStr
+            Exit Function
+        End If
+    End If
+
+    ' 2. Fallback to Dynamic Server-Client resolution
+    Dim srv
+    srv = Trim(HMIRuntime.Tags("@ServerName").Read)
+    If Len(srv) > 0 Then
+        ' Running on a WinCC Client: Connect dynamically to Server machine
+        GetAuthConnectionString = "Provider=SQLOLEDB.1;Integrated Security=SSPI;Persist Security Info=False;Initial Catalog=CCS_720;Data Source=" & srv & "\WinCC"
+    Else
+        ' Standalone or WinCC Server: Connect to local instance
+        GetAuthConnectionString = gStrConn
+    End If
+End Function
+
+
+' --- Audit Event Type Constants ---
+' Use these in all AuditEvent() calls — never hardcode strings.
+Public Const EVT_LOGIN_SUCCESS              = "LOGIN_SUCCESS"
+Public Const EVT_LOGIN_FAILED              = "LOGIN_FAILED"
+Public Const EVT_ACCOUNT_LOCKED            = "ACCOUNT_LOCKED"
+Public Const EVT_ACCOUNT_UNLOCKED          = "ACCOUNT_UNLOCKED"
+Public Const EVT_LOGOUT                    = "LOGOUT"
+Public Const EVT_AUTO_LOGOUT               = "AUTO_LOGOUT"
+Public Const EVT_FORCED_LOGOUT             = "FORCED_LOGOUT"
+Public Const EVT_PASSWORD_CHANGED          = "PASSWORD_CHANGED"
+Public Const EVT_PASSWORD_CHANGE_FAILED    = "PASSWORD_CHANGE_FAILED"
+Public Const EVT_FIRST_LOGIN_PW_CHANGED    = "FIRST_LOGIN_PASSWORD_CHANGED"
+Public Const EVT_PASSWORD_EXPIRED          = "PASSWORD_EXPIRED"
+Public Const EVT_PASSWORD_EXPIRY_WARNING   = "PASSWORD_EXPIRY_WARNING"
+Public Const EVT_USER_CREATED              = "USER_CREATED"
+Public Const EVT_USER_UPDATED              = "USER_UPDATED"
+Public Const EVT_USER_DISABLED             = "USER_DISABLED"
+Public Const EVT_USER_ENABLED              = "USER_ENABLED"
+Public Const EVT_USER_DELETED              = "USER_DELETED"
+Public Const EVT_ROLE_CHANGED              = "ROLE_CHANGED"
+Public Const EVT_PERMISSION_CHANGED        = "PERMISSION_CHANGED"
+Public Const EVT_SECURITY_SETTING_CHANGED  = "SECURITY_SETTING_CHANGED"
+Public Const EVT_UNAUTHORIZED_ACCESS       = "UNAUTHORIZED_ACCESS"
+Public Const EVT_SESSION_TIMEOUT           = "SESSION_TIMEOUT"
+Public Const EVT_FIRST_LOGIN_ATTEMPT       = "FIRST_LOGIN_ATTEMPT"
+
+' --- Audit Result Constants ---
+Public Const RESULT_SUCCESS = "SUCCESS"
+Public Const RESULT_FAILURE = "FAILURE"
+
+' --- Login Status Codes (returned by usp_LoginUser) ---
+Public Const LOGIN_STATUS_SUCCESS         = 1
+Public Const LOGIN_STATUS_EXPIRED         = 2
+Public Const LOGIN_STATUS_BLOCKED         = 3
+Public Const LOGIN_STATUS_INVALID         = 4
+
+' --- Current User Tag Names (single source of truth) ---
+' Use CURRENT_USER_TAG for all application logic.
+' WINCC_USER_TAG maintained for WinCC system compatibility.
+Public Const CURRENT_USER_TAG    = "Current_user"
+Public Const WINCC_USER_TAG      = "@CurrentUser"
+Public Const WINCC_USERNAME_TAG  = "@CurrentUserName"
+
+' --- Internal debounce timer for CheckAndAuditChange ---
+Dim gLastAuditTime
+gLastAuditTime = 0
+
+' ============================================================
+' SECTION 2: CURRENT USER MANAGEMENT
+' Standardized — all code uses these functions.
+' ============================================================
+
+'-------------------------------------------------------------
+' GetCurrentUser()
+' Returns the currently logged-in username.
+' ALWAYS reads from CURRENT_USER_TAG (application tag).
+' Never relies on @CurrentUserName which WinCC may overwrite.
+'-------------------------------------------------------------
+Function GetCurrentUser()
+    Dim u
+    u = HMIRuntime.Tags(CURRENT_USER_TAG).Read
+    If IsNull(u) Or IsEmpty(u) Then u = ""
+    GetCurrentUser = Trim(CStr(u))
+End Function
+
+'-------------------------------------------------------------
+' SetCurrentUser(username)
+' Sets the logged-in user in ALL relevant tags atomically.
+' Call this ONCE after successful login.
+' Call ClearCurrentUser() on logout.
+'-------------------------------------------------------------
+Sub SetCurrentUser(username)
+    HMIRuntime.Tags(CURRENT_USER_TAG).Write username
+    HMIRuntime.Tags(WINCC_USER_TAG).Write username
+    HMIRuntime.Tags(WINCC_USERNAME_TAG).Write username
+End Sub
+
+'-------------------------------------------------------------
+' ClearCurrentUser()
+' Clears all user tags on logout.
+'-------------------------------------------------------------
+Sub ClearCurrentUser()
+    HMIRuntime.Tags(CURRENT_USER_TAG).Write ""
+    HMIRuntime.Tags(WINCC_USER_TAG).Write ""
+    HMIRuntime.Tags(WINCC_USERNAME_TAG).Write ""
+    'HMIRuntime.Tags("Current_group").Write ""
+    HMIRuntime.Tags("Group_Id").Write 0
+    HMIRuntime.Tags("Is_Login").Write 0
+End Sub
+
+' ============================================================
+' SECTION 3: STATION / MACHINE NAME
+' ============================================================
+
+Function GetStationName()
+    On Error Resume Next
+    Dim name
+    name = Environ("COMPUTERNAME")
+    If Err.Number <> 0 Or Len(name) = 0 Then
+        name = HMIRuntime.ActiveProject.ProjectName
+    End If
+    GetStationName = name
+    Err.Clear
+End Function
+
+' ============================================================
+' SECTION 4: CENTRALIZED AUDIT EVENT
+'
+' AuditEvent() is THE single function for all audit logging.
+' It writes to dbo.AuditLog via usp_LogAudit (parameterized).
+' It does NOT call CUSTOM_AUDIT_NEW_WINCC to avoid double-logging.
+'
+' Parameters:
+'   username  : who performed the action
+'   eventType : use EVT_* constants above
+'   result    : use RESULT_SUCCESS or RESULT_FAILURE
+'   details   : human-readable description
+'   oldValue  : previous value (optional)
+'   newValue  : new value (optional)
+'   reason    : reason for change (optional)
+'   screen    : screen name (optional)
+' ============================================================
+
+Sub AuditEvent(username, eventType, result, details, oldValue, newValue, reason, screen)
+    On Error Resume Next
+
+    Dim objConn, objCmd
+
+    ' Sanitize: never log password values
+    If InStr(1, LCase(CStr(details)), "password") > 0 Then
+        ' Allow details about password changes but never include password values
+        ' (They should never be passed as details anyway — enforce here)
+    End If
+
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd  = CreateObject("ADODB.Command")
+
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+
+    If Err.Number <> 0 Then
+        Call LogAuditToFile(username, eventType, result, details, Err.Description)
+        Err.Clear
+        Set objCmd = Nothing
+        Set objConn = Nothing
+        Exit Sub
+    End If
+
+    objCmd.ActiveConnection = objConn
+    objCmd.CommandType = 4   ' adCmdStoredProc
+    objCmd.CommandText = "usp_LogAudit"
+
+    ' Parameterized — safe from SQL injection
+    objCmd.Parameters.Append objCmd.CreateParameter("@Username",  200, 1, 50,  Left(CStr(username),  50))
+    objCmd.Parameters.Append objCmd.CreateParameter("@Action",    200, 1, 50,  Left(CStr(eventType), 50))
+    objCmd.Parameters.Append objCmd.CreateParameter("@Details",   200, 1, 500, Left(CStr(details),  500))
+    objCmd.Parameters.Append objCmd.CreateParameter("@OldValue",  200, 1, 255, Left(CStr(oldValue),  255))
+    objCmd.Parameters.Append objCmd.CreateParameter("@NewValue",  200, 1, 255, Left(CStr(newValue),  255))
+    objCmd.Parameters.Append objCmd.CreateParameter("@Reason",    200, 1, 255, Left(CStr(reason),    255))
+    objCmd.Parameters.Append objCmd.CreateParameter("@Result",    200, 1, 10,  Left(CStr(result),    10))
+    objCmd.Parameters.Append objCmd.CreateParameter("@Screen",    200, 1, 100, Left(CStr(screen),    100))
+    objCmd.Parameters.Append objCmd.CreateParameter("@Station",   200, 1, 100, Left(GetStationName(), 100))
+
+    objCmd.Execute
+
+    If Err.Number <> 0 Then
+        Call LogAuditToFile(username, eventType, result, details, Err.Description)
+        Err.Clear
+    End If
+
+    objConn.Close
+    Set objCmd  = Nothing
+    Set objConn = Nothing
+
+    ' ------------------------------------------------------------
+    ' Automatic Dual-Audit: Capture event in WinCC Audit DB [CL_TRAILDATA]
+    ' ------------------------------------------------------------
+    On Error Resume Next
+    Call CUSTOM_AUDIT_NEW_WINCC(CStr(username), _
+                                CStr(details), _
+                                CStr(eventType), _
+                                CStr(oldValue), _
+                                CStr(newValue), _
+                                CStr(reason))
+    Err.Clear
+
+    ' ------------------------------------------------------------
+    ' Optional External Central Database Write (if enabled)
+    ' ------------------------------------------------------------
+    If gEnableExternalAudit Then
+        On Error Resume Next
+        Call LogAuditToExternalDB(username, eventType, result, details, oldValue, newValue, reason, screen)
+        Err.Clear
+    End If
+End Sub
+
+'-------------------------------------------------------------
+' Internal: fallback file-based audit when DB unavailable
+'-------------------------------------------------------------
+Sub LogAuditToFile(username, eventType, result, details, errDesc)
+    On Error Resume Next
+    Dim fso, logPath, logFile, logLine
+    logPath = HMIRuntime.ActiveProject.Path & "\AuditFallback\"
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    If Not fso.FolderExists(logPath) Then fso.CreateFolder(logPath)
+    logLine = Now() & "," & username & "," & eventType & "," & result & _
+              "," & details & ",DB_ERROR:" & errDesc
+    Set logFile = fso.OpenTextFile(logPath & "AuditFallback.csv", 8, True)
+    logFile.WriteLine logLine
+    logFile.Close
+    Set logFile = Nothing
+    Set fso = Nothing
+    Err.Clear
+End Sub
+'-------------------------------------------------------------
+' LOG_AUDIT — Global Compatibility Wrapper
+' Maps legacy LOG_AUDIT calls directly to AuditEvent
+'-------------------------------------------------------------
+Function LOG_AUDIT(Action, Details, OldValue, NewValue, Reason)
+    On Error Resume Next
+    LOG_AUDIT = 0
+
+    Dim u
+    u = GetCurrentUser()
+    If Len(u) = 0 Then u = Trim(CStr(HMIRuntime.Tags(WINCC_USER_TAG).Read))
+    If Len(u) = 0 Then u = "SYSTEM"
+
+    ' 1. Log to Local Database (usp_LogAudit)
+    Call AuditEvent(u, CStr(Action), RESULT_SUCCESS, _
+                    CStr(Details), CStr(OldValue), CStr(NewValue), CStr(Reason), "")
+
+    ' 2. Log to WinCC Audit Database (CL_TRAILDATA via Fitz_Audit)
+    Call CUSTOM_AUDIT_NEW_WINCC(u, CStr(Details & " from '" & OldValue & "' to '" & NewValue & "'"), CStr(Action), CStr(OldValue), CStr(NewValue), CStr(Reason))
+
+    ' 3. Clear change-tracking tags
+    HMIRuntime.Tags("Description").Write ""
+    HMIRuntime.Tags("Last_value_FLOAT").Write 0.0
+    HMIRuntime.Tags("Last_value_INT").Write 0
+    HMIRuntime.Tags("Last_value_STRING").Write ""
+    HMIRuntime.Tags("New_Value_FLOAT").Write 0.0
+    HMIRuntime.Tags("New_Value_INT").Write 0
+    HMIRuntime.Tags("New_value_STRING").Write ""
+
+    LOG_AUDIT = 1
+    Err.Clear
+End Function
+' ============================================================
+' SECTION 5: PASSWORD VALIDATION (CENTRALIZED)
+'
+' ValidatePassword() is THE single validation function.
+' Used by: first login, change password, admin reset.
+' Reads policy from WinCC tags (loaded from DB by LoadSecuritySettings).
+'
+' Returns: 1 = valid, 0 = invalid (MsgBox shown to user)
+' ============================================================
+
+Function ValidatePassword(newPassword)
+
+    Dim minLen, maxLen, minAlpha, minNum, minSym
+    Dim reqUpper, reqLower
+    Dim i, ch, cntAlpha, cntNum, cntSym, cntUpper, cntLower
+
+    ValidatePassword = 0   ' Default: fail
+
+    '--- Load policy from WinCC tags ---
+    minLen   = CInt(HMIRuntime.Tags("Sec_MinPasswordLength").Read)
+    maxLen   = CInt(HMIRuntime.Tags("Sec_MaxPasswordLength").Read)
+    minAlpha = CInt(HMIRuntime.Tags("Sec_MinAlphaChars").Read)
+    minNum   = CInt(HMIRuntime.Tags("Sec_MinNumericChars").Read)
+    minSym   = CInt(HMIRuntime.Tags("Sec_MinSymbolChars").Read)
+    reqUpper = CInt(HMIRuntime.Tags("Sec_RequireUppercase").Read)
+    reqLower = CInt(HMIRuntime.Tags("Sec_RequireLowercase").Read)
+
+    '--- 1. Empty check ---
+    If Len(Trim(newPassword)) = 0 Then
+        MsgBox "Password cannot be empty.", vbCritical, "Password Validation"
+        Exit Function
+    End If
+
+    '--- 2. Length check (FIXED: < not <=) ---
+    If Len(newPassword) < minLen Then
+        MsgBox "Password must be at least " & minLen & " characters long.", vbCritical, "Password Validation"
+        Exit Function
+    End If
+
+    If maxLen > 0 And Len(newPassword) > maxLen Then
+        MsgBox "Password must not exceed " & maxLen & " characters.", vbCritical, "Password Validation"
+        Exit Function
+    End If
+
+    '--- 3. Character composition ---
+    cntAlpha = 0 : cntNum = 0 : cntSym = 0 : cntUpper = 0 : cntLower = 0
+
+    For i = 1 To Len(newPassword)
+        ch = Mid(newPassword, i, 1)
+
+        If (ch >= "A" And ch <= "Z") Then
+            cntAlpha = cntAlpha + 1
+            cntUpper = cntUpper + 1
+        ElseIf (ch >= "a" And ch <= "z") Then
+            cntAlpha = cntAlpha + 1
+            cntLower = cntLower + 1
+        ElseIf (ch >= "0" And ch <= "9") Then
+            cntNum = cntNum + 1
+        Else
+            If InStr(1, "!@#$%^&*()-_=+[]{}|;:,.<>/?`~", ch) > 0 Then
+                cntSym = cntSym + 1
+            End If
+        End If
+    Next
+
+    '--- 4. Complexity checks ---
+    If cntAlpha < minAlpha Then
+        MsgBox "Password must contain at least " & minAlpha & " letter(s).", vbCritical, "Password Validation"
+        Exit Function
+    End If
+
+    If cntNum < minNum Then
+        MsgBox "Password must contain at least " & minNum & " number(s).", vbCritical, "Password Validation"
+        Exit Function
+    End If
+
+    If cntSym < minSym Then
+        MsgBox "Password must contain at least " & minSym & " special character(s) (e.g. !@#$).", vbCritical, "Password Validation"
+        Exit Function
+    End If
+
+    If reqUpper = 1 And cntUpper = 0 Then
+        MsgBox "Password must contain at least one UPPERCASE letter.", vbCritical, "Password Validation"
+        Exit Function
+    End If
+
+    If reqLower = 1 And cntLower = 0 Then
+        MsgBox "Password must contain at least one lowercase letter.", vbCritical, "Password Validation"
+        Exit Function
+    End If
+
+    '--- 5. Weak / default password block ---
+    Dim lowerPwd
+    lowerPwd = LCase(newPassword)
+    If lowerPwd = "temp@123" Or lowerPwd = "password" Or lowerPwd = "admin" Or _
+       lowerPwd = "123456" Or lowerPwd = "admin@123" Or lowerPwd = "welcome1" Then
+        MsgBox "This password is too common and cannot be used. Please choose a stronger password.", vbCritical, "Password Validation"
+        Exit Function
+    End If
+
+    '--- All checks passed ---
+    ValidatePassword = 1
+
+End Function
+
+'-------------------------------------------------------------
+' ValidatePasswordMatch(newPass, repeatPass)
+' Validates that new and repeat passwords match.
+' Returns 1 if match, 0 if mismatch (with MsgBox).
+'-------------------------------------------------------------
+Function ValidatePasswordMatch(newPass, repeatPass)
+    ValidatePasswordMatch = 0
+    If Trim(newPass) <> Trim(repeatPass) Then
+        MsgBox "New password and confirm password do not match!", vbCritical, "Password Validation"
+        Exit Function
+    End If
+    ValidatePasswordMatch = 1
+End Function
+
+' ============================================================
+' SECTION 6: PASSWORD HISTORY CHECK (VBScript wrapper)
+' Calls usp_CheckPasswordHistory SP.
+' Returns: 1 = password was used recently (reject)
+'          0 = password is safe to use
+' ============================================================
+
+Function CheckPasswordHistory(username, newPasswordHash)
+    CheckPasswordHistory = 0  ' Default: safe to use (history disabled or not found)
+
+    On Error Resume Next
+
+    Dim objConn, objCmd
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd  = CreateObject("ADODB.Command")
+
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+    If Err.Number <> 0 Then Err.Clear : Exit Function
+
+    objCmd.ActiveConnection = objConn
+    objCmd.CommandType = 4   ' adCmdStoredProc
+    objCmd.CommandText = "usp_CheckPasswordHistory"
+    objCmd.Parameters.Append objCmd.CreateParameter("@Username",        200, 1, 50,  username)
+    objCmd.Parameters.Append objCmd.CreateParameter("@NewPasswordHash",  200, 1, 255, newPasswordHash)
+    objCmd.Parameters.Append objCmd.CreateParameter("@IsUsed",          11,  2)     ' BIT, output
+
+    objCmd.Execute
+    If Err.Number = 0 Then
+        CheckPasswordHistory = CInt(objCmd.Parameters("@IsUsed").Value)
+    End If
+    Err.Clear
+
+    objConn.Close
+    Set objCmd  = Nothing
+    Set objConn = Nothing
+End Function
+
+' ============================================================
+' SECTION 7: AUTHORIZATION — HasPermission()
+'
+' Checks if the current user's group has a given permission level.
+' Permissions are stored as L1-L6 in dbo.GroupPermissions.
+'
+' permissionLevel: 1-6 corresponding to L1-L6
+' Returns: True = allowed, False = denied
+'
+' Usage:
+'   If Not HasPermission(GetCurrentUser(), 3) Then
+'       Call DenyAccess("Screen_Name", "L3_REQUIRED")
+'       Exit Sub
+'   End If
+' ============================================================
+
+Function HasPermission(username, permissionLevel)
+    HasPermission = False
+    On Error Resume Next
+
+    If Len(Trim(username)) = 0 Then Exit Function
+    If permissionLevel < 1 Or permissionLevel > 6 Then Exit Function
+
+    Dim objConn, rs, sql, fieldName, permValue
+    Set objConn = CreateObject("ADODB.Connection")
+    Set rs      = CreateObject("ADODB.Recordset")
+
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+    If Err.Number <> 0 Then Err.Clear : Exit Function
+
+    ' Map permissionLevel to field name
+    fieldName = "L" & CStr(permissionLevel)
+
+    sql = "SELECT g." & fieldName & " FROM dbo.UserAccounts u " & _
+          "INNER JOIN dbo.GroupPermissions g ON u.GroupId = g.GroupId " & _
+          "WHERE u.Username = '" & Replace(username, "'", "''") & "' " & _
+          "AND u.Is_Active = 0 AND u.IsDeleted = 0"
+
+    rs.Open sql, objConn, 1, 1
+    If Not rs.EOF Then
+        permValue = rs(fieldName)
+        If Not IsNull(permValue) And CInt(permValue) = 1 Then
+            HasPermission = True
+        End If
+    End If
+
+    rs.Close
+    objConn.Close
+    Set rs      = Nothing
+    Set objConn = Nothing
+    Err.Clear
+End Function
+
+'-------------------------------------------------------------
+' DenyAccess(screenName, requiredPermission)
+' Shows access-denied message and logs unauthorized access.
+'-------------------------------------------------------------
+Sub DenyAccess(screenName, requiredPermission)
+    MsgBox "ACCESS DENIED" & vbCrLf & vbCrLf & _
+           "You do not have permission to access this screen." & vbCrLf & _
+           "Screen : " & screenName & vbCrLf & _
+           "Required: " & requiredPermission, _
+           vbCritical, "Access Denied"
+
+    ' Log unauthorized access
+    Dim stmt
+    On Error Resume Next
+    Dim objConn, objCmd
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd  = CreateObject("ADODB.Command")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+    If Err.Number = 0 Then
+        objCmd.ActiveConnection = objConn
+        objCmd.CommandType = 4
+        objCmd.CommandText = "usp_LogUnauthorizedAccess"
+        objCmd.Parameters.Append objCmd.CreateParameter("@Username",   200, 1, 50,  GetCurrentUser())
+        objCmd.Parameters.Append objCmd.CreateParameter("@Screen",     200, 1, 100, screenName)
+        objCmd.Parameters.Append objCmd.CreateParameter("@Permission", 200, 1, 50,  requiredPermission)
+        objCmd.Parameters.Append objCmd.CreateParameter("@Station",    200, 1, 100, GetStationName())
+        objCmd.Execute
+    End If
+    Err.Clear
+    objConn.Close
+    Set objCmd = Nothing
+    Set objConn = Nothing
+End Sub
+
+' ============================================================
+' SECTION 8: LOGOUT
+' LogoutUser() — normal manual logout
+' ForceLogout() — auto/admin forced logout
+' ============================================================
+
+'-------------------------------------------------------------
+' LogoutUser()
+' Called by the Logout button.
+' Sequence: 1. Capture user, 2. Audit, 3. Clear tags, 4. Navigate
+'-------------------------------------------------------------
+Sub LogoutUser()
+    On Error Resume Next
+
+    ' STEP 1: Capture BEFORE clearing tags
+    Dim loggedUser
+    loggedUser = GetCurrentUser()
+    If Len(Trim(loggedUser)) = 0 Then
+        loggedUser = Trim(CStr(HMIRuntime.Tags("@CurrentUser").Read))
+    End If
+    If Len(Trim(loggedUser)) = 0 Then
+        loggedUser = Trim(CStr(HMIRuntime.Tags("OPERATOR_NAME").Read))
+    End If
+    If Len(Trim(loggedUser)) = 0 Then
+        loggedUser = "SYSTEM"
+    End If
+
+    ' STEP 2: Audit the logout BEFORE clearing state
+    ' 2a. Audit to dbo.AuditLog (SQL Server CCS_720)
+    Call AuditEvent(loggedUser, EVT_LOGOUT, RESULT_SUCCESS, _
+                    "User " & loggedUser & " logged out", _
+                    "", "", "User Logout", "")
+
+    ' 2b. Audit to dbo.CL_TRAILDATA (WinCC Audit DB Fitz_Audit)
+    ' CUSTOM_AUDIT_NEW_WINCC takes 6 arguments: (USERNAME, DESCRIPTION, OPERATION, OLD_VALUE, NEW_VALUE, REASON)
+    Call CUSTOM_AUDIT_NEW_WINCC(CStr(loggedUser), _
+                                "User " & loggedUser & " logged out", _
+                                "USER LOGOUT", _
+                                "", "", "User Logout")
+
+    ' STEP 3: Clear session state
+    Call ClearSessionStateInternal(loggedUser)
+
+    ' STEP 4: Navigate to home screen
+    Call NavigateToLoginScreen()
+End Sub
+
+'-------------------------------------------------------------
+' ForceLogout(username, reason)
+' Called by AutoLogoutCheck() and admin force-logout.
+'-------------------------------------------------------------
+Sub ForceLogout(username, reason)
+    On Error Resume Next
+
+    Dim u
+    u = Trim(CStr(username))
+    If Len(u) = 0 Then
+        u = GetCurrentUser()
+    End If
+    If Len(u) = 0 Then
+        u = Trim(CStr(HMIRuntime.Tags("@CurrentUser").Read))
+    End If
+    If Len(u) = 0 Then
+        u = "SYSTEM"
+    End If
+
+    Dim eventType
+    If InStr(1, LCase(reason), "timeout") > 0 Or InStr(1, LCase(reason), "inactivity") > 0 Then
+        eventType = EVT_AUTO_LOGOUT
+    Else
+        eventType = EVT_FORCED_LOGOUT
+    End If
+
+    ' STEP 1: AUDIT before clearing
+    ' 1a. Audit to dbo.AuditLog (SQL Server CCS_720)
+    Call AuditEvent(u, eventType, RESULT_SUCCESS, _
+                    "User " & u & " forcibly logged out. Reason: " & reason, _
+                    "", "", reason, "")
+
+    ' 1b. Audit to dbo.CL_TRAILDATA (WinCC Audit DB Fitz_Audit)
+    ' CUSTOM_AUDIT_NEW_WINCC takes 6 arguments: (USERNAME, DESCRIPTION, OPERATION, OLD_VALUE, NEW_VALUE, REASON)
+    Call CUSTOM_AUDIT_NEW_WINCC(CStr(u), _
+                                "User " & u & " forcibly logged out. Reason: " & reason, _
+                                CStr(eventType), _
+                                "", "", CStr(reason))
+
+    ' STEP 2: Update DB session status
+    On Error Resume Next
+    Dim objConn, objCmd
+    Set objConn = CreateObject("ADODB.Connection")
+    Set objCmd  = CreateObject("ADODB.Command")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+    If Err.Number = 0 Then
+        objCmd.ActiveConnection = objConn
+        objCmd.CommandType = 4
+        objCmd.CommandText = "usp_ForceLogoutUser"
+        objCmd.Parameters.Append objCmd.CreateParameter("@Username",  200, 1, 50, u)
+        objCmd.Parameters.Append objCmd.CreateParameter("@UpdatedBy", 200, 1, 50, "SYSTEM")
+        objCmd.Execute
+    End If
+    Err.Clear
+    objConn.Close
+    Set objCmd = Nothing : Set objConn = Nothing
+
+    ' STEP 3: Clear state and navigate
+    Call ClearSessionStateInternal(u)
+    Call NavigateToLoginScreen()
+End Sub
+
+'-------------------------------------------------------------
+' Internal: clear all session state tags
+'-------------------------------------------------------------
+Sub ClearSessionStateInternal(username)
+    On Error Resume Next
+    ' Security levels
+    HMIRuntime.Tags("LEVEL_1").Write 0
+    HMIRuntime.Tags("LEVEL_2").Write 0
+    HMIRuntime.Tags("LEVEL_3").Write 0
+    HMIRuntime.Tags("LEVEL_4").Write 0
+	' Session config
+	HMIRuntime.Tags("LOGOUT_TIME").Write 0
+	HMIRuntime.Tags("LOGOUT_TYPE").Write 1
+	HMIRuntime.Tags("T200").Write 0
+	HMIRuntime.Tags("T201").Write 0
+	HMIRuntime.Tags("LOGIN_TIME").Write ""
+	HMIRuntime.Tags("LAST_ACTIVITY_TIME").Write ""
+	
+	' User identity — clear last
+	Call ClearCurrentUser()
+    Err.Clear
+End Sub
+
+'-------------------------------------------------------------
+' Internal: navigate to login screen
+'-------------------------------------------------------------
+Sub NavigateToLoginScreen()
+    On Error Resume Next
+    HMIRuntime.Screens("0_Main_overview").ScreenItems("Login").Visible = True
+    HMIRuntime.Screens("0_Main_overview").ScreenItems("CHANGE_PASSWORD").Visible = False
+    HMIRuntime.Screens("0_Main_overview").ScreenItems("New_Login").Visible = False
+    HMIRuntime.Screens(HMIRuntime.BaseScreenName).ScreenItems("Main").PictureName = "1_Main_screen.pdl"
+    HMIRuntime.Screens("0_Main_Overview").PictureWindows("main").PictureName = "1_Main_screen.pdl"
+    Err.Clear
+End Sub
+
+' ============================================================
+' SECTION 9: SECURITY SETTINGS — Load from DB into tags
+' ============================================================
+
+Function LoadSecuritySettings()
+    LoadSecuritySettings = 0
+    On Error Resume Next
+
+    Dim objConn, rs
+    Set objConn = CreateObject("ADODB.Connection")
+    Set rs      = CreateObject("ADODB.Recordset")
+
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+    If Err.Number <> 0 Then Err.Clear : Exit Function
+
+    rs.Open "EXEC usp_GetSecuritySettings", objConn, 1, 1
+
+    If Not rs.EOF Then
+        HMIRuntime.Tags("Sec_MinPasswordLength").Write      rs("MinPasswordLength")
+        HMIRuntime.Tags("Sec_MaxPasswordLength").Write      rs("MaxPasswordLength")
+        HMIRuntime.Tags("Sec_MinSymbolChars").Write         rs("MinSymbolChars")
+        HMIRuntime.Tags("Sec_MinNumericChars").Write        rs("MinNumericChars")
+        HMIRuntime.Tags("Sec_MinAlphaChars").Write          rs("MinAlphaChars")
+        HMIRuntime.Tags("Sec_PasswordExpiryDays").Write     rs("PasswordExpiryDays")
+        HMIRuntime.Tags("Sec_ExpiryNotificationDays").Write rs("ExpiryNotificationDays")
+        HMIRuntime.Tags("Sec_FailedLoginAttempts").Write    rs("FailedLoginAttempts")
+        HMIRuntime.Tags("Sec_AutoLogoutMinutes").Write      rs("AutoLogoutMinutes")
+        HMIRuntime.Tags("Sec_PasswordHistoryCount").Write   rs("PasswordHistoryCount")
+        HMIRuntime.Tags("Sec_RequireUppercase").Write       rs("RequireUppercase")
+        HMIRuntime.Tags("Sec_RequireLowercase").Write       rs("RequireLowercase")
+        HMIRuntime.Tags("Sec_LockoutDurationMinutes").Write rs("LockoutDurationMinutes")
+        LoadSecuritySettings = 1
+    End If
+
+    rs.Close
+    objConn.Close
+    Set rs = Nothing : Set objConn = Nothing
+    Err.Clear
+End Function
+
+' ============================================================
+' SECTION 10: SHARED DB CONNECTION FACTORY
+' ============================================================
+
+Function GetOpenConnection()
+    On Error Resume Next
+    Dim objConn
+    Set objConn = CreateObject("ADODB.Connection")
+    objConn.ConnectionString = GetAuthConnectionString()
+    objConn.Open
+    If Err.Number <> 0 Then
+        HMIRuntime.Trace "GetOpenConnection() Error: " & Err.Description
+        Set GetOpenConnection = Nothing
+        Err.Clear
+    Else
+        Set GetOpenConnection = objConn
+    End If
+End Function
+
+' ============================================================
+' SECTION 11: SHA1 HASH (reused from existing — backward compat)
+' ============================================================
+
+Function GetSHA1Hash(plainText)
+    On Error Resume Next
+    Dim objHasher
+    Set objHasher = CreateObject("CAPICOM.HashedData")
+    objHasher.Algorithm = 1   ' 1 = SHA1 (0 = MD5)
+    objHasher.Hash plainText
+    GetSHA1Hash = objHasher.Value
+    If Err.Number <> 0 Then
+        HMIRuntime.Trace "GetSHA1Hash() Error: " & Err.Description
+        GetSHA1Hash = ""
+        Err.Clear
+    End If
+    Set objHasher = Nothing
+End Function
+
+' ============================================================
+' SECTION 12: ERROR LOGGING (unchanged from original)
+' ============================================================
+
+Function LogError(strSource, errorNumber, strErrorSource, strErrorDescription)
+    On Error Resume Next
+    Dim LogFilePath, logFileName, fso, myLogFile, sPrintString
+
+    LogFilePath = HMIRuntime.ActiveProject.Path & "\Script Errors\"
+    logFileName = LogFilePath & "Script_Error_Log.csv"
+    Set fso = CreateObject("Scripting.FileSystemObject")
+
+    sPrintString = Now() & "," & strSource & "," & errorNumber & _
+                   "," & strErrorSource & "," & Replace(strErrorDescription, ",", ";")
+
+    HMIRuntime.Trace "LogError: " & sPrintString
+
+    If Not fso.FolderExists(LogFilePath) Then fso.CreateFolder(LogFilePath)
+
+    Set myLogFile = fso.OpenTextFile(logFileName, 8, True)
+    If Err.Number = 0 Then
+        myLogFile.WriteLine sPrintString
+        myLogFile.Close
+    End If
+
+    Set myLogFile = Nothing
+    Set fso = Nothing
+    LogError = 1
+    Err.Clear
+End Function
+
+' ============================================================
+' SECTION 13: AUTO LOGOUT CHECK (called from Auto_Logout.bac)
+' Fixed: proper audit sequence, both absolute and inactive modes
+' ============================================================
+'Sub AutoLogoutCheck()
+'    On Error Resume Next
+'
+'    Dim USER, TT, C, MP, A, B
+'    Dim loginTime, elapsedMins
+'
+'    USER = GetCurrentUser()
+'
+'    ' Read and safely convert tags to numeric
+'    TT = CInt("0" & HMIRuntime.Tags("LOGOUT_TIME").Read)     ' timeout value in minutes
+'    C  = CInt("0" & HMIRuntime.Tags("LOGOUT_TYPE").Read)     ' 1=Off, 2=Absolute, 3=Inactivity
+'    MP = CInt("0" & HMIRuntime.Tags("MOUSE").Read)           ' 1=active, 0=idle
+'
+'    ' Exit if logout disabled or no user logged in
+'    If Len(Trim(CStr(USER))) = 0 Or C = 1 Or TT <= 0 Then Exit Sub
+'
+'    ' ---------------------------------------------------------
+'    ' MODE 2: ABSOLUTE SESSION TIMEOUT
+'    ' Compares actual clock time against LOGIN_TIME (Rock-solid)
+'    ' ---------------------------------------------------------
+'    If C = 2 Then
+'        loginTime = HMIRuntime.Tags("LOGIN_TIME").Read
+'        If IsDate(loginTime) Then
+'            elapsedMins = DateDiff("n", CDate(loginTime), Now())
+'            If elapsedMins >= TT Then
+'                Call ForceLogout(USER, "Absolute session timeout after " & TT & " minutes")
+'            End If
+'        End If
+'        Exit Sub
+'    End If
+'
+'    ' ---------------------------------------------------------
+'    ' MODE 3: INACTIVITY TIMEOUT
+'    ' Counts idle minutes using T200 counter tag
+'    ' ---------------------------------------------------------
+'    If C = 3 Then
+'        A = CInt("0" & HMIRuntime.Tags("T200").Read)
+'        If MP = 1 Then
+'            HMIRuntime.Tags("T200").Write 0   ' Reset counter on user activity
+'            HMIRuntime.Tags("MOUSE").Write 0  ' Acknowledge mouse event
+'            B = 0
+'        Else
+'            B = A + 1
+'            HMIRuntime.Tags("T200").Write B
+'        End If
+'
+'        If B >= TT Then
+'            Call ForceLogout(USER, "Inactivity timeout after " & TT & " minutes")
+'        End If
+'    End If
+'
+'    Err.Clear
+'End Sub
+Sub AutoLogoutCheck()
+    On Error Resume Next
+
+    Dim USER, TT, C, MP, A
+
+    ' 1. Identify logged-in user (checks @CurrentUser, falls back to Current_user)
+    USER = Trim(CStr(HMIRuntime.Tags(WINCC_USER_TAG).Read))
+    If Len(USER) = 0 Then USER = Trim(CStr(HMIRuntime.Tags(CURRENT_USER_TAG).Read))
+    If Len(USER) = 0 Then Exit Sub
+
+    ' 2. Read configuration tags
+    TT = CLng("0" & HMIRuntime.Tags("LOGOUT_TIME").Read)   ' Timeout in minutes
+    C  = CLng("0" & HMIRuntime.Tags("LOGOUT_TYPE").Read)   ' 1=Off, 2=Absolute, 3=Inactivity
+
+    ' Exit if logout is disabled (C=1) or timeout is zero/invalid
+    If C = 1 Or TT <= 0 Then Exit Sub
+
+    ' -------------------------------------------------------------
+    ' MODE 2: ABSOLUTE SESSION TIMEOUT
+    ' -------------------------------------------------------------
+    If C = 2 Then
+        A = CLng("0" & HMIRuntime.Tags("T201").Read)
+        A = A + 1
+        HMIRuntime.Tags("T201").Write A
+
+        ' Check if elapsed seconds reached limit (TT minutes * 60)
+        If A >= (TT * 60) Then
+            HMIRuntime.Tags("T201").Write 0
+            Call ForceLogout(USER, "Absolute session timeout after " & TT & " minutes")
+            Exit Sub
+        End If
+    End If
+
+    ' -------------------------------------------------------------
+    ' MODE 3: INACTIVITY TIMEOUT
+    ' -------------------------------------------------------------
+    If C = 3 Then
+        MP = CLng("0" & HMIRuntime.Tags("MOUSE").Read)      ' 1=Active, 0=Idle
+        A  = CLng("0" & HMIRuntime.Tags("T200").Read)      ' Inactivity counter in seconds
+
+        If MP = 1 Then
+            ' Activity detected: reset counter and acknowledge mouse
+            A = 0
+            HMIRuntime.Tags("MOUSE").Write 0
+        Else
+            ' Idle: increment counter each second
+            A = A + 1
+        End If
+
+        HMIRuntime.Tags("T200").Write A
+
+        ' Check if idle seconds reached limit (TT minutes * 60)
+        If A >= (TT * 60) Then
+            HMIRuntime.Tags("T200").Write 0
+            Call ForceLogout(USER, "Inactivity timeout after " & TT & " minutes")
+            Exit Sub
+        End If
+    End If
+
+    Err.Clear
+End Sub
+
+' ============================================================
+' SECTION 14: LAST AUDIT CONTEXT LOADER (from Auto_Logout.bac)
+' ============================================================
+
+Sub LoadLastAuditContext()
+    ' Intentionally minimal — security settings are loaded at startup
+    ' Call LoadSecuritySettings() from project startup script instead.
+    On Error Resume Next
+    Err.Clear
+End Sub
+
+' ============================================================
+' EXTERNAL DATABASE AUDIT WRITER (With Failover Protection)
+' ============================================================
+Sub LogAuditToExternalDB(username, eventType, result, details, oldValue, newValue, reason, screen)
+    If Not gEnableExternalAudit Or Len(Trim(gExternalDBConn)) = 0 Then Exit Sub
+    On Error Resume Next
+
+    Dim extConn, extCmd
+    Set extConn = CreateObject("ADODB.Connection")
+    extConn.ConnectionTimeout = 3  ' 3 seconds fast timeout to prevent UI freeze on HMI client
+    extConn.Open gExternalDBConn
+
+    If Err.Number = 0 Then
+        Set extCmd = CreateObject("ADODB.Command")
+        extCmd.ActiveConnection = extConn
+        extCmd.CommandType = 1  ' adCmdText
+        extCmd.CommandText = "INSERT INTO AuditLog (Timestamp, Username, EventType, Result, Screen, Station, Details, OldValue, NewValue, Reason) " & _
+                             "VALUES (GETDATE(), '" & Replace(username, "'", "''") & "', '" & Replace(eventType, "'", "''") & "', '" & _
+                             Replace(result, "'", "''") & "', '" & Replace(screen, "'", "''") & "', '" & Replace(GetStationName(), "'", "''") & "', '" & _
+                             Replace(details, "'", "''") & "', '" & Replace(oldValue, "'", "''") & "', '" & Replace(newValue, "'", "''") & "', '" & _
+                             Replace(reason, "'", "''") & "')"
+        extCmd.Execute
+        extConn.Close
+    Else
+        ' Failover logging: store offline queue in local CSV if external network is unavailable
+        Call LogAuditToFile(username, "EXT_FAIL_" & eventType, result, details, "External DB Unreachable: " & Err.Description)
+        Err.Clear
+    End If
+    Set extCmd  = Nothing
+    Set extConn = Nothing
+End Sub

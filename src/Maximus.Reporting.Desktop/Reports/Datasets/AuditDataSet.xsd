@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xs:schema id="AuditDataSet"
+           xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+  <xs:element name="AuditDataSet" msdata:IsDataSet="true" msdata:UseCurrentLocale="true">
+    <xs:complexType>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="Audit">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="RowNo" type="xs:int" minOccurs="0" />
+              <xs:element name="TimestampLocal" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="UserName" type="xs:string" minOccurs="0" />
+              <xs:element name="Action" type="xs:string" minOccurs="0" />
+              <xs:element name="Reason" type="xs:string" minOccurs="0" />
+              <xs:element name="OldValue" type="xs:string" minOccurs="0" />
+              <xs:element name="NewValue" type="xs:string" minOccurs="0" />
+              <xs:element name="Comment" type="xs:string" minOccurs="0" />
+              <xs:element name="ElectronicSignature" type="xs:string" minOccurs="0" />
+              <xs:element name="SignatureHash" type="xs:string" minOccurs="0" />
+              <xs:element name="PreviousHash" type="xs:string" minOccurs="0" />
+              <xs:element name="ChainStatus" type="xs:string" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:choice>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

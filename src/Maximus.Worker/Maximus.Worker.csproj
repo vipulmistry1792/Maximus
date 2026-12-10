@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UserSecretsId>ccs-dataservice</UserSecretsId>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Maximus.Worker</RootNamespace>
+    <AssemblyName>Maximus.DataService</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.1" />
+    <PackageReference Include="AspNetCore.HealthChecks.UI.Client" Version="8.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="8.0.10" />
+    <PackageReference Include="Serilog.AspNetCore" Version="8.0.2" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.9.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.9.0" />
+    <PackageReference Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" Version="1.9.0-beta.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Maximus.Core\Maximus.Core.csproj" />
+    <ProjectReference Include="..\Maximus.Configuration\Maximus.Configuration.csproj" />
+    <ProjectReference Include="..\Maximus.Application\Maximus.Application.csproj" />
+    <ProjectReference Include="..\Maximus.Infrastructure\Maximus.Infrastructure.csproj" />
+    <ProjectReference Include="..\Maximus.Infrastructure.Opc\Maximus.Infrastructure.Opc.csproj" />
+    <ProjectReference Include="..\Maximus.Infrastructure.Sql\Maximus.Infrastructure.Sql.csproj" />
+    <ProjectReference Include="..\Maximus.Infrastructure.Csv\Maximus.Infrastructure.Csv.csproj" />
+    <ProjectReference Include="..\Maximus.Infrastructure.Logging\Maximus.Infrastructure.Logging.csproj" />
+    <ProjectReference Include="..\Maximus.Services\Maximus.Services.csproj" />
+    <ProjectReference Include="..\Maximus.Notifications\Maximus.Notifications.csproj" />
+    <ProjectReference Include="..\Maximus.Licensing\Maximus.Licensing.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="appsettings.json"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></None>
+    <None Update="appsettings.*.json"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></None>
+  </ItemGroup>
+</Project>

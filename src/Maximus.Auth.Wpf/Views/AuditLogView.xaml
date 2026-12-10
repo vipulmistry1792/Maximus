@@ -1,0 +1,96 @@
+<UserControl x:Class="Maximus.Auth.Wpf.Views.AuditLogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             mc:Ignorable="d" 
+             d:DesignHeight="600" d:DesignWidth="900"
+             Background="{DynamicResource BgDarkBrush}">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Maximus.Auth.Wpf;component/Themes/IndustrialTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="SECURITY AUDIT TRAIL" FontSize="18" FontWeight="Bold"
+                       Foreground="{StaticResource TextLightBrush}" />
+            <TextBlock Text="21 CFR Part 11 compliant event log of logins, password updates, and administrative changes"
+                       FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+        </StackPanel>
+
+        <!-- Filters Bar -->
+        <Border Grid.Row="1" Background="{StaticResource BgCardBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                CornerRadius="6" Padding="14,10" Margin="0,0,0,14">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                    <TextBlock Text="From Date" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,2" />
+                    <DatePicker SelectedDate="{Binding FromDate}" Width="120" Height="28" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                    <TextBlock Text="To Date" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,2" />
+                    <DatePicker SelectedDate="{Binding ToDate}" Width="120" Height="28" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Margin="0,0,12,0">
+                    <TextBlock Text="Username Filter" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,2" />
+                    <TextBox Text="{Binding FilterUsername, UpdateSourceTrigger=PropertyChanged}"
+                             Width="130" Height="28" Style="{StaticResource IndustrialTextBoxStyle}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="3" Margin="0,0,12,0">
+                    <TextBlock Text="Action Filter" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,2" />
+                    <TextBox Text="{Binding FilterAction, UpdateSourceTrigger=PropertyChanged}"
+                             Width="140" Height="28" Style="{StaticResource IndustrialTextBoxStyle}" />
+                </StackPanel>
+
+                <Button Grid.Column="5" Content="Query Logs"
+                        Command="{Binding QueryCommand}"
+                        VerticalAlignment="Bottom" Height="30"
+                        Style="{StaticResource PrimaryButtonStyle}" />
+            </Grid>
+        </Border>
+
+        <!-- DataGrid of Audit Logs -->
+        <DataGrid Grid.Row="2" ItemsSource="{Binding Logs}"
+                  Style="{StaticResource IndustrialDataGridStyle}">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Timestamp" Binding="{Binding Timestamp, StringFormat={}{0:dd-MMM-yyyy HH:mm:ss}}" Width="150" />
+                <DataGridTextColumn Header="User" Binding="{Binding Username}" Width="110" FontWeight="SemiBold" />
+                <DataGridTextColumn Header="Action" Binding="{Binding Action}" Width="140" />
+                <DataGridTextColumn Header="Result" Binding="{Binding Result}" Width="80" />
+                <DataGridTextColumn Header="Station / Host" Binding="{Binding Station}" Width="110" />
+                <DataGridTextColumn Header="Audit Details" Binding="{Binding Details}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Status footer -->
+        <TextBlock Grid.Row="3" Text="{Binding StatusMessage}"
+                   Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="2,8,0,0" />
+    </Grid>
+</UserControl>
+
