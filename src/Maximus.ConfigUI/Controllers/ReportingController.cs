@@ -124,7 +124,7 @@ public class ReportingController : Controller
     public async Task<IActionResult> TestConnection(DesktopSettingsModel model, string which)
     {
         var isAudit = which.Equals("audit", StringComparison.OrdinalIgnoreCase);
-        var label = isAudit ? "audit database" : "CCS database";
+        var label = isAudit ? "audit database" : "Maximus database";
         var connectionString = isAudit ? model.Audit.ConnectionString : model.Database.ConnectionString;
         var provider = isAudit ? model.Audit.Provider : model.Database.Provider;
 

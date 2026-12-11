@@ -8761,7 +8761,7 @@ private async Task AuditReportPreviewAsync()
 
 
 
-                    "The CCS connection string is empty. Edit " + _configPath + " and click Refresh.",
+                    "The Maximus connection string is empty. Edit " + _configPath + " and click Refresh.",
 
 
 

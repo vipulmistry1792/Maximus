@@ -2,16 +2,16 @@
 REM ============================================================================
 REM  Register-WinCC-Control.bat
 REM
-REM  Registers CCS.Auth.WinCC.dll for COM interop so Siemens WinCC Explorer's
+REM  Registers Maximus.Auth.WinCC.dll for COM interop so Siemens WinCC Explorer's
 REM  Graphics Designer picks it up under Insert -> Object -> .NET Controls.
 REM
 REM  Run as Administrator, from the folder containing the built DLL
-REM  (typically bin\Release\CCS.Auth.WinCC.dll or bin\Debug\CCS.Auth.WinCC.dll).
+REM  (typically bin\Release\Maximus.Auth.WinCC.dll or bin\Debug\Maximus.Auth.WinCC.dll).
 REM ============================================================================
 
 setlocal
 
-set DLL=%~dp0CCS.Auth.WinCC.dll
+set DLL=%~dp0Maximus.Auth.WinCC.dll
 if not exist "%DLL%" (
     echo [ERROR] %DLL% not found. Run this from the folder containing the built DLL.
     goto :end

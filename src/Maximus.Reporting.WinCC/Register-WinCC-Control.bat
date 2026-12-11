@@ -2,19 +2,19 @@
 REM ============================================================================
 REM  Register-WinCC-Control.bat
 REM
-REM  Registers CCS.Reporting.WinCC.dll for COM interop so WinCC Explorer's
+REM  Registers Maximus.Reporting.WinCC.dll for COM interop so WinCC Explorer's
 REM  Graphics Designer picks it up under Insert -> Object -> .NET Controls.
 REM
 REM  Run as Administrator, from the folder containing the built DLL
-REM  (typically bin\Release\CCS.Reporting.WinCC.dll).
+REM  (typically bin\Release\Maximus.Reporting.WinCC.dll).
 REM
-REM  DevExpress 22.2 runtime + Microsoft.Data.SqlClient must already be on the
-REM  target machine (both are shipped with the CCS.Reporting.Desktop installer).
+REM  DevExpress 22.2 runtime + System.Data.SqlClient must already be on the
+REM  target machine (both are shipped with the Maximus.Reporting.Desktop installer).
 REM ============================================================================
 
 setlocal
 
-set DLL=%~dp0CCS.Reporting.WinCC.dll
+set DLL=%~dp0Maximus.Reporting.WinCC.dll
 if not exist "%DLL%" (
     echo [ERROR] %DLL% not found. Run this from the folder containing the built DLL.
     goto :end

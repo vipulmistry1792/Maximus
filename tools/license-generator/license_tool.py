@@ -2,7 +2,7 @@
 """
 CCS License tool — reference implementation of the .ccslic format (RSA-2048 / SHA-256).
 
-This is a working, runnable generator/validator. The C# app (CCS.Core/Licensing) and the C#
+This is a working, runnable generator/validator. The C# app (Maximus.Core/Licensing) and the C#
 generator (Program.cs) use the *identical* format, so a license issued here validates in the app
 and vice-versa. Keeping a scriptable copy also lets CI issue licenses without the .NET toolchain.
 

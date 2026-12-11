@@ -33,7 +33,7 @@ compliance logic is duplicated here.
 
 ### Audit / Alarms / Trends (separate audit database)
 
-`cl_traildata` and the WinCC alarm/tag logs live in a **different database** from CCS, so
+`cl_traildata` and the WinCC alarm/tag logs live in a **different database** from Maximus, so
 they are reached through their own connection — never `CcsDbContext`. Configure it under
 `Ccs:AuditDatabase` in `appsettings.json`:
 

@@ -1005,7 +1005,7 @@ public sealed class MainForm : RibbonForm
     {
         using var dlg = _sp.GetRequiredService<AuditRangeForm>();
         dlg.Configure("Alarm Report \u2014 Select Window",
-            "Times are in local site time. Alarms are read from the CCS database, which " +
+            "Times are in local site time. Alarms are read from the Maximus database, which " +
             "stores them on the local clock \u2014 no offset is applied.");
 
         var batch = SelectedBatch();

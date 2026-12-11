@@ -71,7 +71,7 @@ public sealed class AlarmReader : IAlarmReader
     public int AlarmOffsetMinutes => _opts.AlarmOffsetMinutes;
 
     public string AlarmSourceDescription =>
-        $"CCS database ({_db.Provider}) \u00B7 dbo.AlarmHistory \u00B7 offset {_opts.AlarmOffsetMinutes} min (local)";
+        $"Maximus database ({_db.Provider}) \u00B7 dbo.AlarmHistory \u00B7 offset {_opts.AlarmOffsetMinutes} min (local)";
 
     // ---------------------------------------------------------------- alarms
     public async Task<IReadOnlyList<AlarmRow>> QueryAlarmsAsync(
