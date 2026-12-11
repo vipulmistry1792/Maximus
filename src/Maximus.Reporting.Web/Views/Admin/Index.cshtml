@@ -1,0 +1,20 @@
+@{
+    ViewData["Title"] = "Multi-Site & RBAC Administration";
+    var dataSources = ViewBag.DataSources as IReadOnlyCollection<DataSourceDefinition> ?? Array.Empty<DataSourceDefinition>();
+}
+<div style="padding:24px;max-width:1100px;margin:0 auto;">
+    <div class="card">
+        <h2 style="margin-top:0;">Multi-Organization, Multi-Site &amp; RBAC Isolation</h2>
+        <p style="color:#475569;">
+            Hierarchy: <strong>Organization &rarr; Company &rarr; Site &rarr; Department &rarr; Equipment</strong> (Migration <code>014_organization_multisite_schema.sql</code>).
+            Access is enforced across API endpoints, <code>TenantAwareDataSourceRegistry</code>, cache keys, and site-scoped file storage.
+        </p>
+        <h4>Registered DataSources &amp; Site Scopes (@dataSources.Count)</h4>
+        <ul>
+            @foreach (var ds in dataSources)
+            {
+                <li><strong>@ds.DataSourceKey</strong> (@ds.ProviderType) — Site ID: <code>@(ds.SiteConfigurationId?.ToString() ?? "Global")</code></li>
+            }
+        </ul>
+    </div>
+</div>

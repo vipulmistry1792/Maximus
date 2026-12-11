@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Maximus.Reporting.Web</RootNamespace>
+    <AssemblyName>Maximus.Reporting.Web</AssemblyName>
+    <Product>Maximus Web Reporting &amp; Dashboards</Product>
+    <NoWarn>$(NoWarn);CS1591;NU1701</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Maximus.Reporting.Engine\Maximus.Reporting.Engine.csproj" />
+    <ProjectReference Include="..\Maximus.AI\Maximus.AI.csproj" />
+    <ProjectReference Include="..\Maximus.Predictive\Maximus.Predictive.csproj" />
+    <ProjectReference Include="..\Maximus.DigitalTwin\Maximus.DigitalTwin.csproj" />
+    <ProjectReference Include="..\Maximus.Core\Maximus.Core.csproj" />
+    <ProjectReference Include="..\Maximus.Configuration\Maximus.Configuration.csproj" />
+    <ProjectReference Include="..\Maximus.Infrastructure.Sql\Maximus.Infrastructure.Sql.csproj" />
+    <ProjectReference Include="..\Maximus.Auth.Core\Maximus.Auth.Core.csproj" />
+  </ItemGroup>
+</Project>

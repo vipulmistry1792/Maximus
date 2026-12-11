@@ -1,0 +1,103 @@
+@{
+    ViewData["Title"] = "Reports";
+    var reports = ViewBag.Reports as IReadOnlyList<ReportCatalogEntry> ?? Array.Empty<ReportCatalogEntry>();
+    var active = ViewBag.ActiveReport as ReportCatalogEntry;
+    var dataSources = ViewBag.DataSources as IReadOnlyCollection<DataSourceDefinition> ?? Array.Empty<DataSourceDefinition>();
+}
+<div class="shell">
+    <aside>
+        <h4 style="margin-top:0;">Report Catalog</h4>
+        @foreach (var r in reports)
+        {
+            var isAct = active != null && r.ReportKey == active.ReportKey;
+            <a class="nav-item @(isAct ? "active" : "")" asp-controller="Reports" asp-action="Index" asp-route-key="@r.ReportKey">
+                @r.DisplayName <span class="badge">@r.Category</span>
+            </a>
+        }
+        <hr style="border:none;border-top:1px solid #e2e8f0;margin:16px 0;" />
+        <h5>DataSources (@dataSources.Count)</h5>
+        @foreach (var ds in dataSources)
+        {
+            <div style="font-size:12px;margin-bottom:6px;">
+                <strong>@ds.DataSourceKey</strong><br />
+                <span style="color:#64748b;">@ds.ProviderType</span>
+            </div>
+        }
+    </aside>
+    <main>
+        @if (active != null)
+        {
+            <div class="card">
+                <h2 style="margin-top:0;">@active.DisplayName</h2>
+                <p style="color:#475569;">
+                    Key: <code>@active.ReportKey</code> |
+                    Scope: <span class="badge">@active.ScopeMode</span> |
+                    DataSource: <code>@active.ListDataSourceKey</code>
+                </p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                    <input id="fSearch" placeholder="Search / Batch ID..." style="padding:6px 10px;" />
+                    <input id="fMachine" placeholder="Machine / Equipment..." style="padding:6px 10px;" />
+                    <button onclick="loadRows('@active.ReportKey')" style="padding:7px 14px;background:#0f172a;color:#fff;border:none;border-radius:6px;">Load Rows</button>
+                    <button onclick="previewPdf('@active.ReportKey')" style="padding:7px 14px;background:#2563eb;color:#fff;border:none;border-radius:6px;">Preview PDF</button>
+                    <button onclick="downloadExport('@active.ReportKey','pdfa')" style="padding:7px 12px;">PDF/A</button>
+                    <button onclick="downloadExport('@active.ReportKey','xlsx')" style="padding:7px 12px;">Excel (.xlsx)</button>
+                    <button onclick="downloadExport('@active.ReportKey','csv')" style="padding:7px 12px;">CSV</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h4 style="margin-top:0;">Query Results</h4>
+                <div id="gridContainer" style="overflow:auto;max-height:240px;color:#64748b;">Click "Load Rows" to query @active.ListDataSourceKey.</div>
+            </div>
+
+            <div class="card">
+                <h4 style="margin-top:0;">In-Browser Report Preview <span id="shaBadge" class="badge"></span></h4>
+                <iframe id="pdfFrame" style="width:100%;height:520px;border:1px solid #cbd5e1;border-radius:6px;"></iframe>
+            </div>
+        }
+    </main>
+</div>
+<script>
+let selectedParams = {};
+function getFilterParams(){
+  const s = document.getElementById('fSearch')?.value || null;
+  const m = document.getElementById('fMachine')?.value || null;
+  return { search: s ? `%${s}%` : null, batchId: s, machine: m, ...selectedParams };
+}
+async function loadRows(key){
+  const r = await fetch(`/api/reports/${encodeURIComponent(key)}/query`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(getFilterParams())
+  });
+  const data = await r.json();
+  const c = document.getElementById('gridContainer');
+  if(!data.rows || data.rows.length === 0){ c.textContent = 'No rows returned.'; return; }
+  const keys = Object.keys(data.rows[0]);
+  let html = '<table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:13px;"><tr>' + keys.map(k => `<th>${k}</th>`).join('') + '</tr>';
+  data.rows.forEach((row, idx) => {
+    html += `<tr style="cursor:pointer;" onclick='selectRow(${JSON.stringify(row).replace(/'/g,"&#39;")})'>` + keys.map(k => `<td>${row[k] ?? ''}</td>`).join('') + '</tr>';
+  });
+  c.innerHTML = html + '</table>';
+}
+function selectRow(row){
+  selectedParams = { ...row, batchId: row.Batch_ID || row.BatchId || '', lotNo: row.LotNo || '' };
+}
+async function previewPdf(key){
+  const r = await fetch(`/api/reports/${encodeURIComponent(key)}/export?format=pdf`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(getFilterParams())
+  });
+  const sha = r.headers.get('X-Report-Sha256');
+  if(sha) document.getElementById('shaBadge').textContent = 'SHA256: ' + sha.slice(0, 12) + '...';
+  const blob = await r.blob();
+  document.getElementById('pdfFrame').src = URL.createObjectURL(blob);
+}
+async function downloadExport(key, fmt){
+  const r = await fetch(`/api/reports/${encodeURIComponent(key)}/export?format=${fmt}`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(getFilterParams())
+  });
+  const blob = await r.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${key}.${fmt === 'pdfa' ? 'pdf' : fmt}`;
+  a.click();
+}
+</script>

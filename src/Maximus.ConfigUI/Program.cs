@@ -37,6 +37,8 @@
 
 //app.Run();
 using System.Threading.RateLimiting;
+using Maximus.AI;
+using Maximus.AI.Agent;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
@@ -110,6 +112,35 @@ builder.Services.AddSingleton<DesktopSettingsService>();
 
 // OPC UA and OPC DA Tag Browsing Service
 builder.Services.AddSingleton<Maximus.Infrastructure.Opc.Browsing.IOpcBrowseService, Maximus.Infrastructure.Opc.Browsing.OpcBrowseService>();
+
+// Project-Aware Autonomous AI Agent (RBAC + SecurityAudit + DPAPI/ENV credential resolution)
+builder.Services.AddSingleton(sp =>
+{
+    var aiCfg = new AiProviderConfig();
+    builder.Configuration.GetSection("Ccs:Ai").Bind(aiCfg);
+    if (!string.IsNullOrWhiteSpace(aiCfg.ApiKey))
+        aiCfg.ApiKey = sp.GetRequiredService<ICredentialProvider>().ResolveSecret(aiCfg.ApiKey);
+    return aiCfg;
+});
+builder.Services.AddSingleton<IAiCompletionClient, HttpOpenAiCompatibleClient>();
+builder.Services.AddSingleton<AgentOptions>();
+builder.Services.AddSingleton(sp =>
+{
+    var reg = new AgentToolRegistry();
+    ConfigUiAgentToolFactory.RegisterConfigUiTools(
+        reg,
+        sp.GetRequiredService<IServiceScopeFactory>(),
+        sp.GetRequiredService<ISecretProtectionService>(),
+        sp.GetService<ILicenseService>());
+    return reg;
+});
+builder.Services.AddSingleton(sp => new AutonomousAiAgentService(
+    sp.GetRequiredService<AgentToolRegistry>(),
+    sp.GetRequiredService<AiProviderConfig>(),
+    sp.GetRequiredService<IAiCompletionClient>(),
+    sp.GetRequiredService<Maximus.Core.Security.IAuthorizationService>(),
+    sp.GetRequiredService<ISecurityAuditService>(),
+    sp.GetRequiredService<AgentOptions>()));
 
 // Cookie Authentication + Session Revocation + Deny-By-Default RBAC Policies
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

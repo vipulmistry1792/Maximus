@@ -1,0 +1,78 @@
+@{
+    ViewData["Title"] = "Dashboards";
+    var dataSources = ViewBag.DataSources as IReadOnlyCollection<DataSourceDefinition> ?? Array.Empty<DataSourceDefinition>();
+}
+<div class="shell">
+    <aside>
+        <h4 style="margin-top:0;">Dashboards</h4>
+        <a class="nav-item active" href="#">Live Operations Builder</a>
+        <hr style="border:none;border-top:1px solid #e2e8f0;margin:16px 0;" />
+        <button onclick="toggleWallboard()" style="width:100%;padding:8px;background:#0f172a;color:#fff;border:none;border-radius:6px;">Wallboard Fullscreen</button>
+    </aside>
+    <main id="dashRoot">
+        <div class="card">
+            <h2 style="margin-top:0;">Interactive Dashboard Builder &amp; Live Viewer</h2>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr 2fr;gap:8px;margin-bottom:8px;">
+                <input id="wTitle" placeholder="Widget Title" value="Active Batches" />
+                <select id="wType">
+                    <option value="KpiCard">KPI Card</option>
+                    <option value="BarChart">Bar Chart</option>
+                    <option value="DataGrid">Data Grid</option>
+                </select>
+                <select id="wDs">
+                    @foreach (var ds in dataSources)
+                    {
+                        <option value="@ds.DataSourceKey">@ds.DataSourceKey</option>
+                    }
+                </select>
+                <input id="wSql" placeholder="SELECT ..." value="SELECT COUNT(1) AS Total FROM dbo.Batch_Summary" />
+            </div>
+            <button onclick="addWidget()" style="padding:7px 14px;">+ Add Widget</button>
+            <button onclick="runDashboard()" style="padding:7px 14px;background:#2563eb;color:#fff;border:none;border-radius:6px;margin-left:8px;">Execute Live Dashboard</button>
+        </div>
+
+        <div id="widgetGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;"></div>
+    </main>
+</div>
+<script>
+const widgets = [];
+function addWidget(){
+  widgets.push({
+    widgetKey: 'W' + (widgets.length + 1),
+    title: document.getElementById('wTitle').value,
+    widgetType: document.getElementById('wType').value,
+    dataSourceKey: document.getElementById('wDs').value,
+    querySql: document.getElementById('wSql').value
+  });
+  renderShell();
+}
+function renderShell(){
+  document.getElementById('widgetGrid').innerHTML = widgets.map(w =>
+    `<div class="card" id="card_${w.widgetKey}"><h4 style="margin-top:0;">${w.title} <span class="badge">${w.widgetType}</span></h4><div class="body" style="color:#64748b;">Pending execution...</div></div>`
+  ).join('');
+}
+async function runDashboard(){
+  if(widgets.length === 0) addWidget();
+  const r = await fetch('/api/dashboards/execute', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ dashboardKey: 'CUSTOM_LIVE', title: 'Live Dashboard', widgets })
+  });
+  const res = await r.json();
+  res.widgets.forEach(w => {
+    const el = document.querySelector(`#card_${w.widgetKey} .body`);
+    if(!el) return;
+    if(w.error){ el.innerHTML = `<span style="color:#dc2626;">${w.error}</span>`; return; }
+    if(!w.rows || w.rows.length === 0){ el.textContent = '0 rows'; return; }
+    if(w.widgetType === 'KpiCard'){
+      const firstVal = Object.values(w.rows[0])[0];
+      el.innerHTML = `<div style="font-size:32px;font-weight:700;color:#0f172a;">${firstVal}</div>`;
+    } else {
+      el.innerHTML = `<pre style="font-size:12px;overflow:auto;max-height:180px;">${JSON.stringify(w.rows.slice(0,10), null, 2)}</pre>`;
+    }
+  });
+}
+function toggleWallboard(){
+  if(!document.fullscreenElement) document.getElementById('dashRoot').requestFullscreen();
+  else document.exitFullscreen();
+}
+</script>

@@ -1,0 +1,71 @@
+@using Maximus.Reporting.Engine.Import
+@{
+    ViewData["Title"] = "Sample Format Importer";
+    var dataSources = ViewBag.DataSources as IReadOnlyCollection<DataSourceDefinition> ?? Array.Empty<DataSourceDefinition>();
+    var result = ViewBag.ImportResult as TemplateImportResult;
+}
+<div style="padding:24px;max-width:1100px;margin:0 auto;">
+    <div class="card">
+        <h2 style="margin-top:0;">Sample Format Upload &rarr; Auto-Build Report</h2>
+        <p style="color:#475569;">
+            Upload a customer's <strong>Excel (.xlsx)</strong>, <strong>PDF (.pdf)</strong>, or <strong>Image (.jpg/.png)</strong> format to extract header fields, table columns, units, aggregations, and signature roles into a GAMP 5 Draft <code>ReportTemplate</code> + DevExpress <code>.repx</code> layout.
+        </p>
+        @if (ViewBag.Error != null)
+        {
+            <div style="padding:10px;background:#fef2f2;color:#b91c1c;border-radius:6px;margin-bottom:12px;">@ViewBag.Error</div>
+        }
+        <form method="post" enctype="multipart/form-data">
+            @Html.AntiForgeryToken()
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
+                <div>
+                    <label>Sample File (.xlsx, .pdf, .jpg, .png)</label><br />
+                    <input type="file" name="sampleFile" accept=".xlsx,.pdf,.jpg,.jpeg,.png" required />
+                </div>
+                <div>
+                    <label>Target DataSource (optional auto-map)</label><br />
+                    <select name="dataSourceKey" style="width:100%;padding:6px;">
+                        <option value="">-- Skip Auto-Map --</option>
+                        @foreach (var ds in dataSources)
+                        {
+                            <option value="@ds.DataSourceKey">@ds.DataSourceKey (@ds.ProviderType)</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label>Target Table / CSV File</label><br />
+                    <input type="text" name="tableName" placeholder="e.g. DataLog or Blender_Stages" style="width:100%;padding:6px;" />
+                </div>
+            </div>
+            <button type="submit" style="padding:8px 16px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;">
+                Analyze &amp; Generate Draft Template + .repx
+            </button>
+        </form>
+    </div>
+
+    @if (result != null)
+    {
+        <div class="card">
+            <h3 style="margin-top:0;">Generated Draft: @result.DraftTemplate.TemplateKey (Status: @result.DraftTemplate.Status)</h3>
+            <p>
+                <strong>Title:</strong> @result.Blueprint.Title |
+                <strong>Geometry:</strong> @result.Blueprint.PageSize @result.Blueprint.Orientation |
+                <strong>Saved .repx:</strong> <code>@result.SavedRepxPath</code>
+            </p>
+            @foreach (var tbl in result.Blueprint.Tables)
+            {
+                <h4>Detected Table: @tbl.Title (@tbl.Columns.Count columns)</h4>
+                <ul>
+                    @foreach (var c in tbl.Columns)
+                    {
+                        <li>
+                            <strong>@c.HeaderText</strong>
+                            @(string.IsNullOrWhiteSpace(c.Units) ? "" : $"({c.Units})")
+                            &rarr; Mapped: <code>@(c.MappedColumn ?? "unmapped")</code>
+                            [Agg: @c.AggregationType, Align: @c.Alignment]
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    }
+</div>

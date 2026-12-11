@@ -1,0 +1,59 @@
+@{
+    ViewData["Title"] = "Web Studio";
+    var dataSources = ViewBag.DataSources as IReadOnlyCollection<DataSourceDefinition> ?? Array.Empty<DataSourceDefinition>();
+}
+<div style="padding:24px;max-width:1100px;margin:0 auto;">
+    <div class="card">
+        <h2 style="margin-top:0;">Maximus Web Reporting Studio</h2>
+        <p>
+            <a class="nav-item active" style="display:inline-block;" asp-controller="Studio" asp-action="ImportSample">Import Sample (Excel / PDF / JPG)</a>
+            <a class="nav-item active" style="display:inline-block;margin-left:8px;" href="/api/studio/package/export">Export .maxpkg Bundle</a>
+        </p>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">DataSources &amp; Live Schema Browser</h3>
+        @foreach (var ds in dataSources)
+        {
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
+                <strong>@ds.DataSourceKey</strong> <span class="badge">@ds.ProviderType</span>
+                <button onclick="testDs('@ds.DataSourceKey')">Test</button>
+                <button onclick="listTables('@ds.DataSourceKey')">Tables</button>
+            </div>
+        }
+        <pre id="dsOut" style="background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;overflow:auto;max-height:220px;">Ready.</pre>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">Read-Only Query Tester</h3>
+        <select id="qDs" style="padding:6px;">
+            @foreach (var ds in dataSources)
+            {
+                <option value="@ds.DataSourceKey">@ds.DataSourceKey</option>
+            }
+        </select>
+        <br /><br />
+        <textarea id="qSql" rows="4" style="width:100%;font-family:monospace;">SELECT TOP 10 * FROM dbo.Batch_Summary</textarea>
+        <br /><br />
+        <button onclick="runTestQuery()" style="padding:8px 16px;background:#2563eb;color:#fff;border:none;border-radius:6px;">Run Read-Only Query</button>
+        <pre id="qOut" style="background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;overflow:auto;max-height:240px;margin-top:12px;"></pre>
+    </div>
+</div>
+<script>
+async function testDs(key){
+  const r = await fetch(`/api/datasources/${encodeURIComponent(key)}/test`, {method:'POST'});
+  document.getElementById('dsOut').textContent = JSON.stringify(await r.json(), null, 2);
+}
+async function listTables(key){
+  const r = await fetch(`/api/datasources/${encodeURIComponent(key)}/tables`);
+  document.getElementById('dsOut').textContent = JSON.stringify(await r.json(), null, 2);
+}
+async function runTestQuery(){
+  const r = await fetch('/api/studio/test-query', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ dataSourceKey: document.getElementById('qDs').value, querySql: document.getElementById('qSql').value })
+  });
+  document.getElementById('qOut').textContent = JSON.stringify(await r.json(), null, 2);
+}
+</script>

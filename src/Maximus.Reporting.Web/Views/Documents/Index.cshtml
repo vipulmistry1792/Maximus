@@ -1,0 +1,41 @@
+@using Maximus.Reporting.Engine.Documents
+@{
+    ViewData["Title"] = "Controlled Documents & SOPs";
+    var docs = ViewBag.Documents as IReadOnlyList<ControlledDocumentRecord> ?? Array.Empty<ControlledDocumentRecord>();
+}
+<div style="padding:24px;max-width:1100px;margin:0 auto;">
+    <div class="card">
+        <h2 style="margin-top:0;">Controlled Document &amp; SOP Repository</h2>
+        <form method="post" asp-action="Upload" enctype="multipart/form-data" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr 2fr auto;gap:8px;align-items:end;">
+            @Html.AntiForgeryToken()
+            <input name="documentKey" placeholder="SOP-BLD-01" required style="padding:6px;" />
+            <input name="title" placeholder="Document Title" required style="padding:6px;" />
+            <select name="category" style="padding:6px;">
+                <option>SOP</option><option>Validation</option><option>Manual</option><option>Certificate</option>
+            </select>
+            <input name="equipmentCode" placeholder="Equipment (optional)" style="padding:6px;" />
+            <input type="file" name="file" required />
+            <button type="submit" style="padding:7px 14px;background:#2563eb;color:#fff;border:none;border-radius:6px;">Upload Draft</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h4 style="margin-top:0;">Documents (@docs.Count)</h4>
+        <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:13px;">
+            <tr><th>Key</th><th>Title</th><th>Category</th><th>Equipment</th><th>Rev</th><th>Status</th><th>SHA-256</th><th>Actions</th></tr>
+            @foreach (var d in docs)
+            {
+                <tr>
+                    <td><code>@d.DocumentKey</code></td>
+                    <td>@d.Title</td>
+                    <td>@d.Category</td>
+                    <td>@d.EquipmentCode</td>
+                    <td>@d.Revision</td>
+                    <td><span class="badge">@d.Status</span></td>
+                    <td><code>@d.Sha256Hex[..12]...</code></td>
+                    <td><a href="/api/documents/@d.DocumentKey/download?revision=@d.Revision">Download</a></td>
+                </tr>
+            }
+        </table>
+    </div>
+</div>

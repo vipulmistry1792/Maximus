@@ -1,0 +1,214 @@
+@{
+    ViewData["Title"] = "AI Assistant & Predictive Insights";
+    var auditLog = ViewBag.AiAudit as IReadOnlyList<Maximus.AI.AiUsageAuditEntry> ?? Array.Empty<Maximus.AI.AiUsageAuditEntry>();
+    var alerts = ViewBag.Alerts as IReadOnlyList<Maximus.Predictive.PredictiveAdvisoryOutput> ?? Array.Empty<Maximus.Predictive.PredictiveAdvisoryOutput>();
+}
+<div style="padding:24px;max-width:1200px;margin:0 auto;">
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+            <div>
+                <h2 style="margin:0;">Maximus Autonomous AI Agent</h2>
+                <div style="font-size:13px;color:#475569;margin-top:4px;">
+                    <strong>21 CFR Part 11 Guardrail:</strong> Enforces current user RBAC &amp; site boundaries, validates parameters, requires confirmation for mutating tasks, redacts secrets, and never runs unrestricted SQL or auto-approves GMP records.
+                </div>
+            </div>
+            <button type="button" onclick="loadAgentCapabilities()" style="padding:6px 12px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:6px;cursor:pointer;">View Authorized Tools</button>
+        </div>
+
+        <div id="agentCaps" style="display:none;margin-top:12px;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:12px;"></div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;">
+            <span style="font-size:12px;color:#64748b;align-self:center;">Try:</span>
+            <button type="button" class="badge" style="border:none;cursor:pointer;" onclick="setPrompt('Find reports about batch or energy')">Find reports</button>
+            <button type="button" class="badge" style="border:none;cursor:pointer;" onclick="setPrompt('List dashboards and kpis')">Dashboards</button>
+            <button type="button" class="badge" style="border:none;cursor:pointer;" onclick="setPrompt('Calculate oee plannedMinutes=480 downtimeMinutes=30 idealCycleTimeSeconds=6 totalCount=4200 goodCount=4095')">Calculate OEE</button>
+            <button type="button" class="badge" style="border:none;cursor:pointer;" onclick="setPrompt('Evaluate failure risk equipmentCode=BLENDER-01 motorCurrentRatio=1.25 tempRiseRatio=1.1')">Predictive Risk</button>
+            <button type="button" class="badge" style="border:none;cursor:pointer;" onclick="setPrompt('Verify audit chain')">Verify Audit Chain</button>
+        </div>
+
+        <div id="agentTimeline" style="margin-top:14px;min-height:240px;max-height:460px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:8px;padding:14px;background:#f8fafc;">
+            <div style="color:#64748b;font-size:13px;">Ask the Maximus Agent to search reports, query batches, export PDF/Excel, compute OEE, check Digital Twin status, or create confirmed logbook entries.</div>
+        </div>
+
+        <div id="agentConfirmBox" style="display:none;margin-top:12px;padding:12px;border:1px solid #f59e0b;background:#fffbeb;border-radius:8px;">
+            <div style="font-weight:600;color:#92400e;" id="agentConfirmText"></div>
+            <div style="display:flex;gap:8px;margin-top:10px;">
+                <button type="button" onclick="confirmPendingAction()" style="padding:7px 14px;background:#16a34a;color:#fff;border:none;border-radius:6px;cursor:pointer;">Confirm &amp; Execute</button>
+                <button type="button" onclick="discardPendingAction()" style="padding:7px 14px;background:#e2e8f0;color:#0f172a;border:none;border-radius:6px;cursor:pointer;">Cancel</button>
+            </div>
+        </div>
+
+        <form onsubmit="sendAgentMessage(event)" style="display:flex;gap:8px;margin-top:12px;">
+            <input id="agentInput" placeholder="Instruct the Maximus AI Agent in natural language..." style="flex:1;padding:10px;border:1px solid #cbd5e1;border-radius:6px;" />
+            <button id="agentSendBtn" type="submit" style="padding:10px 18px;background:#2563eb;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Send</button>
+            <button id="agentCancelBtn" type="button" onclick="cancelActiveRequest()" style="display:none;padding:10px 14px;background:#dc2626;color:#fff;border:none;border-radius:6px;cursor:pointer;">Stop</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">Recent AI Audit Entries &amp; Predictive Advisories</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <div>
+                <h4 style="margin-top:0;">AI Usage Audit (@auditLog.Count)</h4>
+                @if (auditLog.Count == 0)
+                {
+                    <div style="color:#64748b;font-size:13px;">No AI summarization audit entries recorded yet.</div>
+                }
+                else
+                {
+                    <ul style="padding-left:18px;font-size:13px;">
+                        @foreach (var entry in auditLog.TakeLast(8).Reverse())
+                        {
+                            <li><strong>[@entry.FeatureName]</strong> @entry.UserName: @entry.ResponseSummary</li>
+                        }
+                    </ul>
+                }
+            </div>
+            <div>
+                <h4 style="margin-top:0;">Predictive Advisories (@alerts.Count)</h4>
+                @if (alerts.Count == 0)
+                {
+                    <div style="color:#64748b;font-size:13px;">No predictive advisory alerts recorded yet.</div>
+                }
+                else
+                {
+                    <ul style="padding-left:18px;font-size:13px;">
+                        @foreach (var a in alerts.TakeLast(8).Reverse())
+                        {
+                            <li><strong>[@a.Severity]</strong> @a.EquipmentCode: @a.Summary</li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let agentConversationId = null;
+let pendingToken = null;
+let activeAbort = null;
+
+function setPrompt(text) {
+    document.getElementById('agentInput').value = text;
+    document.getElementById('agentInput').focus();
+}
+
+function escapeHtml(s) {
+    return (s ?? '').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function appendBubble(role, html) {
+    const timeline = document.getElementById('agentTimeline');
+    const div = document.createElement('div');
+    div.style.marginBottom = '10px';
+    div.style.padding = '10px 12px';
+    div.style.borderRadius = '8px';
+    if (role === 'user') {
+        div.style.background = '#eff6ff';
+        div.style.border = '1px solid #bfdbfe';
+        div.innerHTML = `<div style="font-size:11px;font-weight:700;color:#1d4ed8;margin-bottom:3px;">YOU</div><div>${html}</div>`;
+    } else {
+        div.style.background = '#ffffff';
+        div.style.border = '1px solid #e2e8f0';
+        div.innerHTML = html;
+    }
+    timeline.appendChild(div);
+    timeline.scrollTop = timeline.scrollHeight;
+}
+
+function renderAgentResponse(res) {
+    if (res.conversationId) agentConversationId = res.conversationId;
+    const statusMap = ['Completed','AwaitingConfirmation','MissingInformation','Denied','ValidationError','Failed','Cancelled','BlockedPromptInjection'];
+    const statusName = typeof res.status === 'number' ? (statusMap[res.status] ?? res.status) : res.status;
+    const badgeColor = statusName === 'Completed' ? '#dcfce7;color:#166534' :
+                       statusName === 'AwaitingConfirmation' ? '#fef3c7;color:#92400e' : '#fee2e2;color:#991b1b';
+
+    let tracesHtml = '';
+    if (res.executedSteps && res.executedSteps.length > 0) {
+        tracesHtml = '<details style="margin-top:8px;font-size:12px;"><summary style="cursor:pointer;color:#475569;">Execution Details (' + res.executedSteps.length + ' step(s))</summary><ul style="margin:6px 0 0 18px;">'
+            + res.executedSteps.map(s => `<li><strong>${escapeHtml(s.toolName)}</strong> [${escapeHtml(s.module)}] &middot; Auth: ${escapeHtml(s.authorizationOutcome)} &middot; ${s.succeeded ? 'OK' : 'FAILED'}: ${escapeHtml(s.summary)}</li>`).join('')
+            + '</ul></details>';
+    }
+
+    appendBubble('assistant',
+        `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <span style="font-size:11px;font-weight:700;color:#0f172a;">MAXIMUS AGENT &middot; ${escapeHtml(res.detectedModule || 'General')}</span>
+            <span class="badge" style="background:${badgeColor};">${escapeHtml(statusName)}</span>
+        </div>
+        <div style="white-space:pre-wrap;font-size:13px;">${escapeHtml(res.message)}</div>
+        ${tracesHtml}`
+    );
+
+    if (statusName === 'AwaitingConfirmation' && res.pendingConfirmation) {
+        pendingToken = res.pendingConfirmation.token;
+        document.getElementById('agentConfirmText').textContent = res.pendingConfirmation.humanSummary;
+        document.getElementById('agentConfirmBox').style.display = 'block';
+    } else {
+        pendingToken = null;
+        document.getElementById('agentConfirmBox').style.display = 'none';
+    }
+}
+
+async function sendAgentMessage(ev) {
+    ev.preventDefault();
+    const input = document.getElementById('agentInput');
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    appendBubble('user', escapeHtml(text));
+
+    activeAbort = new AbortController();
+    document.getElementById('agentCancelBtn').style.display = 'inline-block';
+    document.getElementById('agentSendBtn').disabled = true;
+
+    try {
+        const r = await fetch('/api/ai/agent/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ instruction: text, conversationId: agentConversationId }),
+            signal: activeAbort.signal
+        });
+        const data = await r.json();
+        renderAgentResponse(data);
+    } catch (e) {
+        appendBubble('assistant', `<span style="color:#dc2626;">Request interrupted: ${escapeHtml(e.message)}</span>`);
+    } finally {
+        activeAbort = null;
+        document.getElementById('agentCancelBtn').style.display = 'none';
+        document.getElementById('agentSendBtn').disabled = false;
+    }
+}
+
+async function confirmPendingAction() {
+    if (!pendingToken) return;
+    const token = pendingToken;
+    document.getElementById('agentConfirmBox').style.display = 'none';
+    const r = await fetch('/api/ai/agent/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmationToken: token })
+    });
+    renderAgentResponse(await r.json());
+}
+
+function discardPendingAction() {
+    pendingToken = null;
+    document.getElementById('agentConfirmBox').style.display = 'none';
+    appendBubble('assistant', '<em>Pending action cancelled by user.</em>');
+}
+
+function cancelActiveRequest() {
+    if (activeAbort) activeAbort.abort();
+}
+
+async function loadAgentCapabilities() {
+    const box = document.getElementById('agentCaps');
+    if (box.style.display === 'block') { box.style.display = 'none'; return; }
+    const r = await fetch('/api/ai/agent/capabilities');
+    const d = await r.json();
+    box.innerHTML = `<strong>User:</strong> ${escapeHtml(d.user)} (${escapeHtml((d.roles || []).join(', '))}) &mdash; <strong>${d.toolCount} Authorized Tool(s)</strong><br/>` +
+        (d.tools || []).map(t => `<span class="badge" style="margin:3px 3px 0 0;display:inline-block;">${escapeHtml(t.name)}</span>`).join('');
+    box.style.display = 'block';
+}
+</script>

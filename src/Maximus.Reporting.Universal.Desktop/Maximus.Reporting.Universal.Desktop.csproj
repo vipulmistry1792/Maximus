@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>12</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Maximus.Reporting.Universal.Desktop</RootNamespace>
+    <AssemblyName>Maximus.Reporting.Universal.Desktop</AssemblyName>
+    <Product>Maximus Universal Desktop Reporting</Product>
+    <NoWarn>$(NoWarn);CS1591;NU1701</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DevExpress.Win" Version="22.2.3" />
+    <PackageReference Include="DevExpress.Win.Reporting" Version="22.2.3" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="8.0.1" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Maximus.Reporting.Engine\Maximus.Reporting.Engine.csproj" />
+    <ProjectReference Include="..\Maximus.AI\Maximus.AI.csproj" />
+    <ProjectReference Include="..\Maximus.Predictive\Maximus.Predictive.csproj" />
+    <ProjectReference Include="..\Maximus.DigitalTwin\Maximus.DigitalTwin.csproj" />
+    <ProjectReference Include="..\Maximus.Core\Maximus.Core.csproj" />
+    <ProjectReference Include="..\Maximus.Configuration\Maximus.Configuration.csproj" />
+    <ProjectReference Include="..\Maximus.Infrastructure.Sql\Maximus.Infrastructure.Sql.csproj" />
+    <ProjectReference Include="..\Maximus.Licensing\Maximus.Licensing.csproj" />
+    <ProjectReference Include="..\Maximus.Notifications\Maximus.Notifications.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+</Project>

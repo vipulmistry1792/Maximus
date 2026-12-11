@@ -30,10 +30,17 @@ E:\Maximus\
 │   ├── Maximus.Infrastructure.Sql\          # 06: EF Core (SqlServer/PostgreSql/MySql/Oracle/Sqlite), Sinks, Healer, HA Lease (.NET 8)
 │   ├── Maximus.Services\                    # 07: Hosted background services & zero-downtime hot reload (.NET 8 Windows)
 │   ├── Maximus.Worker\                      # 07: Windows Service host (Maximus.DataService.exe) (.NET 8 Windows)
-│   ├── Maximus.ConfigUI\                    # 08: ASP.NET Core MVC Web Admin Portal, WinCC Importer, EMS Analytics (.NET 8 Windows)
-│   ├── Maximus.Reporting.BlenderWinCC\      # 09: WinCC Explorer COM Control — Blender Reports (.NET Framework 4.8)
-│   ├── Maximus.Reporting.WinCC\             # 09: WinCC Explorer COM Control — General Reports (.NET Framework 4.8)
-│   ├── Maximus.Reporting.Desktop\           # 09: Standalone DevExpress 22.2 PDF/Excel Report Viewer (.NET 8 Windows)
+│   ├── Maximus.ConfigUI\                    # 08: ASP.NET Core MVC Web Admin Portal, WinCC Importer, EMS & AI Engineering Agent (.NET 8 Windows)
+│   ├── Maximus.Reporting.Engine\            # Universal Cross-Target Reporting Kernel (.NET 8 Windows + .NET 4.8)
+│   ├── Maximus.Reporting.Universal.Desktop\ # DevExpress 22.2 Universal Desktop Studio & Embedded AI Chat (.NET 8 Windows)
+│   ├── Maximus.Reporting.Universal.WinCC\   # Unified WinCC COM ActiveX Reporting Control (.NET Framework 4.8)
+│   ├── Maximus.Reporting.Web\               # ASP.NET Core MVC Universal Web Reporting, PWA & AI Chat (.NET 8 Windows)
+│   ├── Maximus.AI\                          # Advisory AI, Vision Blueprint Extractor & Runtime Autonomous AI Agent (.NET 8 Windows)
+│   ├── Maximus.Predictive\                  # Advisory Predictive Risk, Anomaly & Forecast Engine (.NET 8 Windows)
+│   ├── Maximus.DigitalTwin\                 # Read-Only Equipment Digital Twin Service (.NET 8 Windows)
+│   ├── Maximus.Reporting.BlenderWinCC\      # 09: Legacy WinCC Explorer COM Control — Blender Reports (.NET Framework 4.8)
+│   ├── Maximus.Reporting.WinCC\             # 09: Legacy WinCC Explorer COM Control — General Reports (.NET Framework 4.8)
+│   ├── Maximus.Reporting.Desktop\           # 09: Legacy Standalone DevExpress 22.2 PDF/Excel Report Viewer (.NET 8 Windows)
 │   ├── Maximus.Auth.Core\                   # 10: 21 CFR Part 11 Auth entities, RBAC & policies (.NET 8 + .NET 4.8)
 │   ├── Maximus.Auth.Infrastructure\         # 10: Password hashing, lockout, SQL/DPAPI repositories (.NET 8 + .NET 4.8)
 │   ├── Maximus.Auth.Wpf\                    # 10: WPF MVVM Login, User Admin & Electronic Signature dialogs (.NET 8 + .NET 4.8)
@@ -41,11 +48,12 @@ E:\Maximus\
 │   └── *TestHost\                       # 11: Standalone WinForms/WPF debug hosts for COM controls
 ├── db\                                  # 11: SQL Server schema, seed, WinCC redundancy & Auth SQL scripts
 ├── tests\
-│   ├── Maximus.UnitTests\                   # 11: Core, Pipeline, EMS, Trigger & Multi-DB unit tests (61 tests)
-│   ├── Maximus.SecurityTests\               # 11: RBAC, Write Gateway, Auth, Crypto & Web AppSec tests (38 tests)
-│   ├── Maximus.ProtocolTests\               # 11: Loopback driver & 25k-tag benchmark tests (23 tests)
-│   ├── Maximus.Auth.Tests\                  # 11: 21 CFR Part 11 auth policy & lockout tests (32 tests)
-│   └── Maximus.IntegrationTests\            # 11: End-to-end SQL/pipeline integration tests (15 tests)
+│   ├── Maximus.UnitTests\                   # 11: Core, Pipeline, EMS, Trigger & Multi-DB unit tests
+│   ├── Maximus.SecurityTests\               # 11: RBAC, Write Gateway, Auth, Crypto & Web AppSec tests
+│   ├── Maximus.ProtocolTests\               # 11: Loopback driver & 25k-tag benchmark tests
+│   ├── Maximus.Auth.Tests\                  # 11: 21 CFR Part 11 auth policy & lockout tests
+│   ├── Maximus.Reporting.Tests\             # Universal Reporting, Compliance, AI Agent & UI tests (52 tests)
+│   └── Maximus.IntegrationTests\            # 11: End-to-end SQL/pipeline integration tests
 └── docs\
     ├── images\                          # Architecture & data-flow diagrams
     ├── security\                        # 15 Cybersecurity, 21 CFR Part 11 & Benchmark documents
@@ -115,6 +123,11 @@ flowchart TD
 | 09 | [09_Maximus.Reporting_Suite.md](file:///E:/Maximus/docs/09_Maximus.Reporting_Suite.md) | `Maximus.Reporting.BlenderWinCC`, `Maximus.Reporting.WinCC`, `Maximus.Reporting.Desktop` | `net48` / `net8.0-win` | WinCC COM `.NET Control`, DevExpress 22.2 reports, `*_ALG_*` rotating alarms, INI rules |
 | 10 | [10_Maximus.Auth_Suite.md](file:///E:/Maximus/docs/10_Maximus.Auth_Suite.md) | `Maximus.Auth.Core`, `.Infrastructure`, `.Wpf`, `.WinCC` | `net8.0;net48` / `net48` | 21 CFR Part 11 user/group security, lockout, expiry, WPF MVVM + WinCC COM control |
 | 11 | [11_Database_And_Testing.md](file:///E:/Maximus/docs/11_Database_And_Testing.md) | `db/`, `tests/*`, `*TestHost` | SQL / xUnit | Database scripts order, `Maximus.ProtocolTests`, unit/integration harnesses |
+| AI-1 | [AI_Project_Architecture.md](file:///E:/Maximus/docs/AI_Project_Architecture.md) | Full Solution & AI Agent Architecture | `net8.0` / `net48` | Runtime layers, auth/RBAC boundaries, offline provider design |
+| AI-2 | [AI_Project_Modules.md](file:///E:/Maximus/docs/AI_Project_Modules.md) | All 27 `src/` Projects | `net8.0` / `net48` | Project-by-project inventory and dependency graph |
+| AI-3 | [AI_Database_Map.md](file:///E:/Maximus/docs/AI_Database_Map.md) | `CcsDbContext`, `013..024` Migrations, Auth SPs | T-SQL / SQLite | Full table, archive, and multi-datasource registry inventory |
+| AI-4 | [AI_Application_Function_Map.md](file:///E:/Maximus/docs/AI_Application_Function_Map.md) | Capability & AI Tool Registry | C# / MVC / WinForms | Maps every application capability to C# methods & `IAgentTool` handlers |
+| AI-5 | [AI_Integration_Plan.md](file:///E:/Maximus/docs/AI_Integration_Plan.md) | `Maximus.AI`, `Reporting.Web`, `ConfigUI`, `Universal.Desktop` | `net8.0-windows` | Implemented Stages A–E runtime Autonomous AI Agent & Chat UI verification |
 
 ---
 

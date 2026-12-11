@@ -187,6 +187,30 @@ public static class DependencyInjection
         services.AddHostedService<ConfigWatcherHostedService>();
         services.AddHostedService<EnergyAlertAndReportHostedService>();
 
+        // ---- Universal Scheduled Reporting ----
+        services.AddSingleton(sp =>
+        {
+            var cfg = new Maximus.Reporting.Engine.Configuration.UnifiedReportingConfig();
+            cfg.DataSources.Add(new Maximus.Reporting.Engine.Abstractions.DataSourceDefinition
+            {
+                DataSourceKey = "Maximus_Primary",
+                DisplayName = "Primary Database",
+                ProviderType = Maximus.Reporting.Engine.Abstractions.DataSourceProviderType.SqlServer,
+                ConnectionString = ccs.Database.ConnectionString
+            });
+            return cfg;
+        });
+        services.AddSingleton<Maximus.Reporting.Engine.Abstractions.IDataSourceRegistry>(sp =>
+            Maximus.Reporting.Engine.Data.Providers.DataSourceRegistry.FromConfig(
+                sp.GetRequiredService<Maximus.Reporting.Engine.Configuration.UnifiedReportingConfig>()));
+        services.AddSingleton<Maximus.Reporting.Engine.Data.CatalogLoader>();
+        services.AddSingleton<Maximus.Reporting.Engine.Data.UniversalReportExecutor>();
+        services.AddSingleton<Maximus.Reporting.Engine.Reports.UniversalReportFactory>();
+        services.AddSingleton<Maximus.Reporting.Engine.Scheduling.IScheduleIdempotencyStore,
+            Maximus.Reporting.Engine.Scheduling.InMemoryScheduleIdempotencyStore>();
+        services.AddSingleton<Maximus.Reporting.Engine.Scheduling.ReportSchedulerEngine>();
+        services.AddHostedService<ScheduledReportHostedService>();
+
         // ---- Health checks ----
         services.AddHealthChecks()
             .AddCheck<PipelineHealthCheck>("pipeline", tags: new[] { "ready" })

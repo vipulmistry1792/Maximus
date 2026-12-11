@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Maximus.AI</RootNamespace>
+    <AssemblyName>Maximus.AI</AssemblyName>
+    <Product>Maximus Advisory AI Reporting</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Maximus.Core\Maximus.Core.csproj" />
+    <ProjectReference Include="..\Maximus.DigitalTwin\Maximus.DigitalTwin.csproj" />
+    <ProjectReference Include="..\Maximus.Predictive\Maximus.Predictive.csproj" />
+    <ProjectReference Include="..\Maximus.Reporting.Engine\Maximus.Reporting.Engine.csproj" />
+  </ItemGroup>
+</Project>

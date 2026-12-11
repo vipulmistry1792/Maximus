@@ -199,6 +199,7 @@ else
                     </a>
                     @if (User.Identity?.IsAuthenticated == true)
                     {
+                        <button type="button" class="status-pill" style="background:var(--navy);color:#fff;cursor:pointer;border:none;" onclick="toggleConfigAiDrawer()" title="Open AI Engineering Assistant">AI Assistant</button>
                         <span class="status-pill" title="Signed-in user">@User.Identity.Name (@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value)</span>
                         <form asp-controller="Account" asp-action="Logout" method="post" style="display:inline; margin:0;">
                             @Html.AntiForgeryToken()
@@ -287,6 +288,104 @@ else
     </script>
 }
 <partial name="_Toasts" />
+@if (User.Identity?.IsAuthenticated == true && !isAuthPage)
+{
+    <div id="ccsAiDrawer" style="position:fixed;top:0;right:-420px;width:400px;max-width:95vw;height:100vh;background:#fff;border-left:1px solid #cbd5e1;box-shadow:-4px 0 18px rgba(15,23,42,.15);z-index:1100;display:flex;flex-direction:column;transition:right .2s ease;">
+        <div style="padding:12px 16px;background:var(--navy,#0f172a);color:#fff;display:flex;justify-content:space-between;align-items:center;">
+            <strong>Maximus ConfigUI AI Agent</strong>
+            <button type="button" onclick="toggleConfigAiDrawer()" style="background:none;border:none;color:#cbd5e1;font-size:20px;cursor:pointer;">&times;</button>
+        </div>
+        <div style="padding:8px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:11px;color:#475569;">
+            RBAC-enforced plant assistant. Engineering changes require explicit confirmation.
+            <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;">
+                <button type="button" class="status-pill" style="cursor:pointer;" onclick="setCcsAiPrompt('list configured servers')">Servers</button>
+                <button type="button" class="status-pill" style="cursor:pointer;" onclick="setCcsAiPrompt('show active alarms')">Alarms</button>
+                <button type="button" class="status-pill" style="cursor:pointer;" onclick="setCcsAiPrompt('diagnose write failures')">Write Faults</button>
+                <button type="button" class="status-pill" style="cursor:pointer;" onclick="setCcsAiPrompt('validate tag mappings')">Validate Mappings</button>
+                <button type="button" class="status-pill" style="cursor:pointer;" onclick="setCcsAiPrompt('show energy consumption summary')">Energy</button>
+            </div>
+        </div>
+        <div id="ccsAiLog" style="flex:1;overflow-y:auto;padding:12px;font-size:13px;background:#f8fafc;"></div>
+        <div id="ccsAiConfirm" style="display:none;padding:10px;background:#fffbeb;border-top:1px solid #f59e0b;font-size:12px;">
+            <div id="ccsAiConfirmText" style="font-weight:600;color:#92400e;"></div>
+            <div style="margin-top:6px;display:flex;gap:6px;">
+                <button type="button" onclick="confirmCcsAiAction()" style="padding:5px 12px;background:#16a34a;color:#fff;border:none;border-radius:4px;cursor:pointer;">Confirm</button>
+                <button type="button" onclick="document.getElementById('ccsAiConfirm').style.display='none';" style="padding:5px 12px;background:#e2e8f0;border:none;border-radius:4px;cursor:pointer;">Cancel</button>
+            </div>
+        </div>
+        <form onsubmit="sendCcsAiPrompt(event)" style="padding:10px;border-top:1px solid #e2e8f0;display:flex;gap:6px;background:#fff;">
+            <input id="ccsAiInput" placeholder="Ask about tags, alarms, servers, mappings, energy..." style="flex:1;padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />
+            <button type="submit" class="btn btn-primary btn-sm">Send</button>
+        </form>
+    </div>
+    <script>
+        let ccsAiConvId = null;
+        let ccsAiConfirmToken = null;
+        function getCcsCsrf() {
+            return document.querySelector('meta[name="ccs-csrf-token"]')?.getAttribute('content') || '';
+        }
+        function toggleConfigAiDrawer() {
+            const d = document.getElementById('ccsAiDrawer');
+            d.style.right = (d.style.right === '0px') ? '-420px' : '0px';
+        }
+        function setCcsAiPrompt(t) {
+            const i = document.getElementById('ccsAiInput');
+            i.value = t;
+            i.focus();
+        }
+        function appendCcsAiMsg(title, text, bg) {
+            const log = document.getElementById('ccsAiLog');
+            const card = document.createElement('div');
+            card.style.cssText = `margin-bottom:8px;padding:8px 10px;border-radius:6px;border:1px solid #e2e8f0;background:${bg};white-space:pre-wrap;`;
+            const hdr = document.createElement('div');
+            hdr.style.cssText = 'font-size:10px;font-weight:700;color:#475569;margin-bottom:2px;';
+            hdr.textContent = title;
+            const body = document.createElement('div');
+            body.textContent = text;
+            card.appendChild(hdr);
+            card.appendChild(body);
+            log.appendChild(card);
+            log.scrollTop = log.scrollHeight;
+        }
+        function handleCcsAiResponse(res) {
+            if (res.conversationId) ccsAiConvId = res.conversationId;
+            appendCcsAiMsg(`AGENT · ${res.detectedModule || 'ConfigUI'}`, res.message || '', '#fff');
+            if (res.pendingConfirmation && res.pendingConfirmation.token) {
+                ccsAiConfirmToken = res.pendingConfirmation.token;
+                document.getElementById('ccsAiConfirmText').textContent = res.pendingConfirmation.humanSummary;
+                document.getElementById('ccsAiConfirm').style.display = 'block';
+            } else {
+                ccsAiConfirmToken = null;
+                document.getElementById('ccsAiConfirm').style.display = 'none';
+            }
+        }
+        async function sendCcsAiPrompt(ev) {
+            ev.preventDefault();
+            const inp = document.getElementById('ccsAiInput');
+            const text = inp.value.trim();
+            if (!text) return;
+            inp.value = '';
+            appendCcsAiMsg('YOU', text, '#eff6ff');
+            const r = await fetch('/Agent/Chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': getCcsCsrf() },
+                body: JSON.stringify({ instruction: text, conversationId: ccsAiConvId })
+            });
+            handleCcsAiResponse(await r.json());
+        }
+        async function confirmCcsAiAction() {
+            if (!ccsAiConfirmToken) return;
+            const t = ccsAiConfirmToken;
+            document.getElementById('ccsAiConfirm').style.display = 'none';
+            const r = await fetch('/Agent/Confirm', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': getCcsCsrf() },
+                body: JSON.stringify({ confirmationToken: t })
+            });
+            handleCcsAiResponse(await r.json());
+        }
+    </script>
+}
 <script src="~/js/toasts.js"></script>
 <script src="~/js/searchable-select.js"></script>
 @await RenderSectionAsync("Scripts", required: false)

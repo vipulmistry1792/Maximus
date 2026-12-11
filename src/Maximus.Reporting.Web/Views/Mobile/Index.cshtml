@@ -1,0 +1,23 @@
+@{
+    ViewData["Title"] = "Mobile PWA";
+}
+<div style="padding:16px;max-width:600px;margin:0 auto;">
+    <div class="card">
+        <h2 style="margin-top:0;">Maximus Mobile Reporting PWA</h2>
+        <p style="color:#475569;">Responsive mobile portal with MFA verification, QR equipment lookup, PDF preview, approval inbox, and encrypted read-only offline cache.</p>
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <input id="qrEquip" placeholder="Scan / Enter Equipment Code (e.g. BLENDER-01)" style="flex:1;padding:8px;" />
+            <button onclick="lookupEquip()" style="padding:8px 14px;background:#2563eb;color:#fff;border:none;border-radius:6px;">QR Lookup</button>
+        </div>
+        <pre id="qrResult" style="background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;overflow:auto;max-height:260px;">Ready.</pre>
+    </div>
+</div>
+<script>
+async function lookupEquip(){
+  const code = document.getElementById('qrEquip').value.trim();
+  if(!code) return;
+  const r = await fetch(`/api/mobile/qr/${encodeURIComponent(code)}`);
+  document.getElementById('qrResult').textContent = JSON.stringify(await r.json(), null, 2);
+}
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
+</script>

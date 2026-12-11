@@ -1,0 +1,52 @@
+; ============================================================================
+;  Maximus.Reporting.Universal.WinCC.ini — Sample Unified Configuration
+; ============================================================================
+
+[Maximus]
+Machine               = MACHINE-01
+ConnectionString      = Server=.;Database=Maximus;Trusted_Connection=True;TrustServerCertificate=True;
+CommandTimeoutSeconds = 60
+
+[DataSource.Maximus_Primary]
+Provider              = SqlServer
+DisplayName           = Primary Plant Database
+ConnectionString      = Server=.;Database=Maximus;Trusted_Connection=True;TrustServerCertificate=True;
+UtcOffsetMinutes      = 0
+
+[DataSource.WinCC_Audit]
+Provider              = WinCcAudit
+DisplayName           = WinCC Audit Trail
+ConnectionString      = Server=.;Database=WinCC_Audit;Trusted_Connection=True;TrustServerCertificate=True;
+UtcOffsetMinutes      = -330
+
+[DataSource.WinCC_Alarms]
+Provider              = WinCcAlarmArchive
+DisplayName           = WinCC Rotating Alarm Archive
+ConnectionString      = Server=.;Database=master;Trusted_Connection=True;TrustServerCertificate=True;
+DatabasePattern       = %_ALG_%
+UtcOffsetMinutes      = -330
+
+[Report.BATCH_BMR]
+DisplayName           = Batch BMR
+Category              = Batch
+ScopeMode             = BatchScoped
+ListDataSourceKey     = Maximus_Primary
+SortOrder             = 1
+
+[Report.LOGBOOK_EQUIP]
+DisplayName           = Equipment Logbook
+Category              = Logbook
+ScopeMode             = LogbookInteractive
+ListDataSourceKey     = Maximus_Primary
+SortOrder             = 2
+
+[Report.EMS_SHIFT]
+DisplayName           = Energy Reports
+Category              = Energy
+ScopeMode             = TimeRangeScoped
+ListDataSourceKey     = Maximus_Primary
+SortOrder             = 3
+
+[CustomQueries]
+; Format: SectionKey = DataSourceKey | SELECT ...
+; Stages = Maximus_Primary | SELECT * FROM dbo.Blender_Stages WHERE Batch_ID=@batchId
