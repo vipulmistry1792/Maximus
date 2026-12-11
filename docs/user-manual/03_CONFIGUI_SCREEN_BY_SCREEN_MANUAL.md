@@ -184,3 +184,10 @@ This is the core PLC-to-SQL mapping engine (`TagWriteMapping`).
 
 ### Screen 16: Licensing (`/Licensing/Index`)
 - **Purpose:** View current license status (`Active`, `Expired`, `Invalid`, `Unenforced`), licensed edition, machine binding, expiry date, and upload/activate signed `.lic` files.
+
+---
+
+### Screen 17 — AI Engineering Assistant Drawer (`AgentController`)
+- **Location:** Top header bar **AI Assistant** button (visible only after sign-in).
+- **Controls & Security:** Quick prompt chips (*Servers*, *Alarms*, *Write Faults*, *Validate Mappings*, *Energy*), prompt input box, **Confirm / Cancel** bar for mutating engineering requests (`config.acknowledge_write_failure`, `config.toggle_tag_enabled`).
+- **Behavior:** Executes all requests via CSRF-protected `/Agent/Chat`, `/Agent/Confirm`, `/Agent/Cancel` endpoints enforcing cookie auth, `RbacAuthorizationService`, secret redaction, and `SecurityAuditService`. See [Part 10](file:///E:/Maximus/docs/user-manual/10_UNIVERSAL_REPORTING_AND_AI_AGENT_MANUAL.md) for the complete prompt and permission guide.

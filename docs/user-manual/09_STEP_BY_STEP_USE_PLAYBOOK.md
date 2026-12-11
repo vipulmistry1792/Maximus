@@ -104,3 +104,27 @@
 1. On the source PC, click **Snapshot** -> **Download Snapshot (.json)**.
 2. On the destination PC, open **Snapshot**, choose the `.json` file, and click **Import Snapshot**.
 3. **Verify:** Green banner confirms how many servers, tags, mappings, and masters were imported.
+
+---
+
+### Playbook 9: Use Universal Web / Desktop Reporting & Import a Customer Format (`Maximus.Reporting.Web` / `Universal.Desktop`)
+1. Open **`Maximus.Reporting.Web`** in your browser (or launch **`Maximus.Reporting.Universal.Desktop`**).
+2. To build a layout automatically from a customer sample:
+   - Go to **Import Sample** (`/Studio/ImportSample`) in Web, or click **Import Excel/PDF/JPG** in the Desktop Ribbon.
+   - Upload a `.xlsx`, `.pdf`, or `.jpg`/`.png` file, choose your target DataSource & Table, and generate a draft `.repx` template.
+3. Open **Reports** (`/Reports`), pick your report (e.g., `BATCH_BMR`), filter rows, click **Preview**, and **Export PDF/Excel** (SHA-256 integrity hash is returned in `X-Report-Sha256`).
+4. To deploy validated configs/templates to another plant workstation, click **Studio -> Export `.maxpkg`** (all connection-string passwords are automatically masked).
+
+---
+
+### Playbook 10: Run Tasks with the Autonomous AI Assistant (`ConfigUI`, `Reporting.Web`, `Universal.Desktop`)
+1. Open the assistant in your active app:
+   - **`Maximus.ConfigUI`:** Sign in -> click **AI Assistant** at top right.
+   - **`Maximus.Reporting.Web`:** Open **AI & Predictive (`/Insights`)** or click **AI Agent** at top right.
+   - **`Maximus.Reporting.Universal.Desktop`:** Ribbon -> **AI Assistant** -> **Open AI Chat**.
+2. Click **Authorized Tools** / **View Authorized Tools** to see which actions your signed-in role permits.
+3. Type a read/analysis request such as:
+   - `"list configured servers"` (`ConfigUI`), or `"diagnose write failures"` (`ConfigUI`)
+   - `"find 'cleaning' reports"` (`Web`/`Desktop`), or `"calculate oee plannedMinutes=480 downtimeMinutes=30 idealCycleTimeSeconds=6 totalCount=4200 goodCount=4095"`
+4. When requesting a change (for example `"toggle tag enabled tagKey=BLENDER_SPEED enabled=false"` or `"add logbook entry ..."`), review the **Confirm** banner/dialog carefully and click **Confirm & Execute** (or **Cancel** to abort).
+5. Expand **Execution Details** to inspect every tool executed, authorization status, and actual returned result.

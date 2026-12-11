@@ -375,7 +375,13 @@
     </div>
 
     <div class="nav-group">
-      <div class="nav-title">5. Operations &amp; Support</div>
+      <div class="nav-title">5. Universal Reporting &amp; AI</div>
+      <a class="nav-link" href="#universal-reporting">Universal Web, Desktop &amp; WinCC</a>
+      <a class="nav-link" href="#ai-assistant-guide">Autonomous AI Assistant Guide</a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-title">6. Operations &amp; Support</div>
       <a class="nav-link" href="#sql-scripts">SQL Scripts Reference</a>
       <a class="nav-link" href="#troubleshooting">Troubleshooting Guide</a>
     </div>
@@ -866,6 +872,45 @@ UtcOffsetMinutes = -330</pre>
           </tr>
         </tbody>
       </table>
+    </section>
+
+    <!-- UNIVERSAL REPORTING -->
+    <section id="universal-reporting" class="manual-sec">
+      <h2>20. Universal Reporting Platform (<code>Web</code>, <code>Universal.Desktop</code> &amp; <code>Universal.WinCC</code>)</h2>
+      <p>
+        Beyond legacy WinCC COM deployment, the unified reporting suite (powered by <code>Maximus.Reporting.Engine</code> across <code>net8.0-windows;net48</code> and migrations <code>013..024</code>) delivers configuration-driven multi-datasource reports, dashboards, SHA-256 logbooks, SOP revision management, OEE/Energy KPIs, read-only Digital Twin telemetry inspection, and sample-file (<code>.xlsx</code>, <code>.pdf</code>, <code>.jpg/.png</code>) to <code>.repx</code> import.
+      </p>
+      <ul>
+        <li><strong><code>Maximus.Reporting.Web</code>:</strong> Browser portal &amp; Mobile PWA with <code>Reports</code>, <code>Dashboards</code>, <code>Logbooks</code>, <code>Approvals</code>, <code>Documents</code>, <code>AI &amp; Predictive (/Insights)</code>, <code>Digital Twin</code>, and <code>Studio</code> (<code>/api/...</code>).</li>
+        <li><strong><code>Maximus.Reporting.Universal.Desktop</code>:</strong> Multi-tab DevExpress Studio with Ribbon DataSource testing, <code>.repx</code> End-User Designer, bulk PDF/Excel export, <code>.maxpkg</code> bundler, and audit-chain verifier.</li>
+        <li><strong><code>Maximus.Reporting.Universal.WinCC</code>:</strong> Unified <code>net48</code> COM/ActiveX control driven by INI + SQL metadata (with legacy GUID shims).</li>
+      </ul>
+    </section>
+
+    <!-- AUTONOMOUS AI ASSISTANT -->
+    <section id="ai-assistant-guide" class="manual-sec">
+      <h2>21. Runtime Autonomous AI Assistant</h2>
+      <p>
+        Built on <code>Maximus.AI</code> (<code>AutonomousAiAgentService</code>), the AI Assistant runs natively inside <strong><code>Maximus.ConfigUI</code></strong> (top-bar <em>AI Assistant</em> button), <strong><code>Maximus.Reporting.Web</code></strong> (<em>AI &amp; Predictive</em> workspace &amp; header <em>AI Agent</em> drawer), and <strong><code>Maximus.Reporting.Universal.Desktop</code></strong> (Ribbon <em>Open AI Chat</em> tab).
+      </p>
+      <table>
+        <thead><tr><th>Host</th><th>Tool Suite</th><th>Security &amp; Compliance Controls</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>Maximus.Reporting.Web</code> &amp; <code>Universal.Desktop</code></td>
+            <td>13 Shared Reporting, Dashboard, Schema, OEE, Predictive, Digital Twin, Audit Chain, Logbook, Document &amp; Scheduler tools.</td>
+            <td>Tenant/site isolation, role enforcement, prompt-injection guard, confirmation token required for logbook/scheduler mutations, offline deterministic fallback.</td>
+          </tr>
+          <tr>
+            <td><code>Maximus.ConfigUI</code></td>
+            <td>10 Engineering tools: Servers (secret-redacted), Tags, Active Alarms, Write-Failure diagnostics, Live Tag samples, Energy analytics, Templates, Mapping validation, plus confirmed Fault Ack &amp; Tag toggle.</td>
+            <td>Authenticated Cookie + CSRF token (<code>ccs-csrf-token</code>) + <code>RbacAuthorizationService</code> + <code>SecurityAuditService</code> audit trail. Zero raw SQL execution or silent PLC writes.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        <strong>Configuring External / Local LLMs (Optional):</strong> Add <code>Maximus:Ai</code> (or <code>Ccs:Ai</code>) in <code>appsettings.json</code> with <code>ProviderKind</code> (<code>LocalOffline</code>, <code>LocalOllama</code>, <code>OpenAICompatible</code>, <code>AzureOpenAI</code>, <code>Gemini</code>), <code>EndpointUrl</code>, <code>ModelName</code>, and <code>ENV:</code>/DPAPI secret reference for <code>ApiKey</code>. When offline or unreachable, the deterministic planner continues working uninterrupted.
+      </p>
     </section>
 
   </main>

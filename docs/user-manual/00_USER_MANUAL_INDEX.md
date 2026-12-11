@@ -18,7 +18,8 @@ This is the complete, source-verified User Manual and End-User Training Guide fo
 | **Part 6** | 14. Troubleshooting, 15. FAQ, 16. Beginner Training Guide, 17. Glossary, 18. Final Checklist | [06_TROUBLESHOOTING_FAQ_TRAINING_GLOSSARY.md](file:///E:/Maximus/docs/user-manual/06_TROUBLESHOOTING_FAQ_TRAINING_GLOSSARY.md) |
 | **Part 7** | 19. Enterprise Security, OT Hardening, RBAC, Write Gateway & 21 CFR Part 11 | [07_SECURITY_AND_HARDENING_MANUAL.md](file:///E:/Maximus/docs/user-manual/07_SECURITY_AND_HARDENING_MANUAL.md) |
 | **Part 8** | 20. In-Depth Protocol, Mapping Field-by-Field, Worker API & WinCC INI Reference | [08_IN_DEPTH_FIELD_AND_PROTOCOL_REFERENCE.md](file:///E:/Maximus/docs/user-manual/08_IN_DEPTH_FIELD_AND_PROTOCOL_REFERENCE.md) |
-| **Part 9** | 21. Step-by-Step Practical Use Playbooks (8 Click-by-Click Guides) | [09_STEP_BY_STEP_USE_PLAYBOOK.md](file:///E:/Maximus/docs/user-manual/09_STEP_BY_STEP_USE_PLAYBOOK.md) |
+| **Part 9** | 21. Step-by-Step Practical Use Playbooks (Click-by-Click Guides) | [09_STEP_BY_STEP_USE_PLAYBOOK.md](file:///E:/Maximus/docs/user-manual/09_STEP_BY_STEP_USE_PLAYBOOK.md) |
+| **Part 10** | 22. Universal Reporting Platform (`Web`, `Desktop`, `WinCC`), Digital Twin & Autonomous AI Agent | [10_UNIVERSAL_REPORTING_AND_AI_AGENT_MANUAL.md](file:///E:/Maximus/docs/user-manual/10_UNIVERSAL_REPORTING_AND_AI_AGENT_MANUAL.md) |
 
 ---
 
@@ -32,3 +33,5 @@ This is the complete, source-verified User Manual and End-User Training Guide fo
 - [x] **End-to-End Business Workflows, Roles & Permissions Matrix, Troubleshooting, FAQ, Beginner Training Guide, & Glossary**
 - [x] **Visual Architecture & Data-Flow Diagrams** ([ccs_system_architecture.jpg](file:///E:/Maximus/docs/images/ccs_system_architecture.jpg), [ccs_data_flow_pipeline.jpg](file:///E:/Maximus/docs/images/ccs_data_flow_pipeline.jpg))
 - [x] **Multi-Database Support (`SqlServer`, `PostgreSql`, `MySql`, `Oracle`, `Sqlite`)** for both End-Users (`appsettings.json`) and Developers (`CcsDbContextFactory`, `DatabaseSchemaHealer`, `DynamicMappingSink`, `SqlWorkerLeaseCoordinator`)
+- [x] **Universal Multi-Head Reporting & Digital Twin** (`Maximus.Reporting.Web`, `Maximus.Reporting.Universal.Desktop`, `Maximus.Reporting.Universal.WinCC`, `Maximus.DigitalTwin`, `Maximus.Predictive`, Excel/PDF/Image sample importer, `.maxpkg` bundling)
+- [x] **Runtime Autonomous AI Agent (`Maximus.AI`)** across `Maximus.Reporting.Web`, `Maximus.ConfigUI`, and `Maximus.Reporting.Universal.Desktop` (13 Shared tools + 10 ConfigUI Engineering tools, RBAC & prompt-injection guards, human confirmation workflow, offline deterministic planner)

@@ -132,6 +132,7 @@
     <a href="#sec-security"><span class="lang-en">12. Enterprise Security &amp; Hardening</span><span class="lang-hi">12. एंटरप्राइज़ सुरक्षा और हार्डनिंग</span><span class="lang-gu">12. એન્ટરપ્રાઇઝ સુરક્ષા અને હાર્ડનિંગ</span></a>
     <a href="#sec-protocols"><span class="lang-en">13. In-Depth Protocol &amp; Field Reference</span><span class="lang-hi">13. प्रोटोकॉल और फ़ील्ड संदर्भ गाइड</span><span class="lang-gu">13. પ્રોટોકોલ અને ફીલ્ડ રેફરન્સ ગાઇડ</span></a>
     <a href="#sec-playbooks"><span class="lang-en">14. Click-by-Click Step-by-Step Playbooks</span><span class="lang-hi">14. क्लिक-बाय-क्लिक उपयोग गाइड</span><span class="lang-gu">14. ક્લિક-બાય-ક્લિક ઉપયોગ ગાઇડ</span></a>
+    <a href="#sec-ai-universal"><span class="lang-en">15. Universal Reporting, Twin &amp; AI Agent</span><span class="lang-hi">15. यूनिवर्सल रिपोर्टिंग, ट्विन और AI असिस्टेंट</span><span class="lang-gu">15. યુનિવર્સલ રિપોર્ટિંગ, ટ્વિન અને AI આસિસ્ટન્ટ</span></a>
   </nav>
 </aside>
 
@@ -659,6 +660,37 @@
         <li><strong>Sign Off</strong> કરીને પાસવર્ડ નાખો અને PDF/Excel <strong>Export</strong> કરો.</li>
         <li>Batch/Alarm/Audit ટેબ છુપાવવા કે બતાવવા માટે <strong>Configuration Settings &rarr; Report Layout &amp; Sections &rarr; Report Tabs Visibility ([UI])</strong> વાપરો.</li>
       </ol>
+    </div>
+  </section>
+
+  <!-- 15. UNIVERSAL REPORTING, DIGITAL TWIN & AUTONOMOUS AI AGENT -->
+  <section class="card" id="sec-ai-universal">
+    <h2>
+      <span class="lang-en">15. Universal Reporting Platform, Digital Twin &amp; Autonomous AI Assistant</span>
+      <span class="lang-hi">15. यूनिवर्सल रिपोर्टिंग प्लेटफ़ॉर्म, डिजिटल ट्विन और AI असिस्टेंट</span>
+      <span class="lang-gu">15. યુનિવર્સલ રિપોર્ટિંગ પ્લેટફોર્મ, ડિજિટલ ટ્વિન અને AI આસિસ્ટન્ટ</span>
+    </h2>
+    <div class="lang-en">
+      <p>The Universal Reporting stack (<code>Maximus.Reporting.Web</code>, <code>Maximus.Reporting.Universal.Desktop</code>, and unified <code>Maximus.Reporting.Universal.WinCC</code> powered by <code>Maximus.Reporting.Engine</code>) adds multi-datasource reporting, Excel/PDF/Image template import, electronic logbooks, controlled SOP documents, read-only Digital Twin inspection, OEE/Predictive insights, and a runtime <strong>Autonomous AI Agent</strong> (<code>Maximus.AI</code>).</p>
+      <ul>
+        <li><strong>Where to Launch AI Assistant:</strong> Click <strong>AI Agent</strong> / <strong>AI &amp; Predictive (<code>/Insights</code>)</strong> in <code>Maximus.Reporting.Web</code>, <strong>AI Assistant</strong> in <code>Maximus.ConfigUI</code> (top bar when signed in), or <strong>AI Assistant &rarr; Open AI Chat</strong> in the <code>Universal.Desktop</code> Ribbon.</li>
+        <li><strong>Capabilities:</strong> Search/query/summarize/export reports, inspect DataSource schemas, run dashboards, calculate OEE, inspect Digital Twin states, verify SHA-256 audit chains, check servers/tags/alarms/write-failures/energy in ConfigUI, and create confirmed logbook entries or acknowledge faults.</li>
+        <li><strong>21 CFR Part 11 Guardrails:</strong> Enforces signed-in RBAC roles and site isolation, blocks prompt injection and raw SQL, redacts secrets, works 100% offline via deterministic planning (with optional OpenAI/Ollama/Azure/Gemini runtime config), and requires explicit human <strong>Confirm &amp; Execute</strong> before any change.</li>
+      </ul>
+    </div>
+    <div class="lang-hi">
+      <p>यूनिवर्सल रिपोर्टिंग सूट (<code>Maximus.Reporting.Web</code>, <code>Maximus.Reporting.Universal.Desktop</code>, और <code>Maximus.Reporting.Universal.WinCC</code>) मल्टी-डेटासोर्स रिपोर्ट, Excel/PDF/इमेज से टेम्पलेट इम्पोर्ट, डिजिटल लॉगबुक, SOP दस्तावेज़ प्रबंधन, रीड-ओनली डिजिटल ट्विन, OEE/प्रेडिक्टिव अलर्ट और <strong>Autonomous AI Assistant</strong> प्रदान करता है।</p>
+      <ul>
+        <li><strong>AI असिस्टेंट कहाँ खोलें:</strong> <code>Maximus.Reporting.Web</code> में <strong>AI Agent</strong> या <strong>AI &amp; Predictive</strong> पेज, लॉगिन किए गए <code>Maximus.ConfigUI</code> में ऊपर दाईं ओर <strong>AI Assistant</strong> बटन, या <code>Universal.Desktop</code> रिबन में <strong>Open AI Chat</strong> चुनें।</li>
+        <li><strong>सुरक्षा नियम:</strong> यह आपकी यूज़र अनुमतियों (RBAC) और साइट नियम का पालन करता है, रॉ SQL या अनधिकृत PLC बदलाव की अनुमति नहीं देता, पासवर्ड/सीक्रेट छुपाता है, बिना इंटरनेट (LocalOffline) भी चलता है, और किसी भी बदलाव से पहले मानव पुष्टि (<strong>Confirm</strong>) मांगता है।</li>
+      </ul>
+    </div>
+    <div class="lang-gu">
+      <p>યુનિવર્સલ રિપોર્ટિંગ પ્લેટફોર્મ (<code>Maximus.Reporting.Web</code>, <code>Maximus.Reporting.Universal.Desktop</code>, અને <code>Maximus.Reporting.Universal.WinCC</code>) મલ્ટી-ડેટાસોર્સ રિપોર્ટ્સ, Excel/PDF/ફોટો પરથી ટેમ્પલેટ ઇમ્પોર્ટ, ઇલેક્ટ્રોનિક લોગબુક, SOP ડોક્યુમેન્ટ્સ, રીડ-ઓન્લી ડિજિટલ ટ્વિન, OEE/પ્રેડિક્ટિવ એનાલિટિક્સ અને <strong>Autonomous AI Assistant</strong> પૂરું પાડે છે.</p>
+      <ul>
+        <li><strong>AI આસિસ્ટન્ટ ક્યાં ખોલવો:</strong> <code>Maximus.Reporting.Web</code> માં <strong>AI Agent</strong> અથવા <strong>AI &amp; Predictive</strong>, લોગ-ઇન થયેલ <code>Maximus.ConfigUI</code> માં <strong>AI Assistant</strong> બટન, અથવા <code>Universal.Desktop</code> રિબનમાં <strong>Open AI Chat</strong> ક્લિક કરો.</li>
+        <li><strong>21 CFR Part 11 સુરક્ષા:</strong> દરેક ક્રિયા તમારા RBAC રોલ અને સાઇટ પરવાનગી મુજબ જ ચાલે છે, રો SQL કે અનધિકૃત PLC ફેરફાર બ્લોક કરે છે, ઓફલાઇન (LocalOffline) પણ કામ કરે છે, અને દરેક ફેરફાર પહેલાં માનવ મંજૂરી (<strong>Confirm</strong>) જરૂરી રાખે છે.</li>
+      </ul>
     </div>
   </section>
 </main>
