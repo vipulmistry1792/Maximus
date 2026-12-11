@@ -2,7 +2,7 @@
 
 This is the complete, source-verified User Manual and End-User Training Guide for the **Maximus** solution (`Maximus.DataService.sln`).
 
-- **Interactive Offline HTML Edition (English / हिन्दी / ગુજરાતી):** [CCS_User_Manual_Multilingual.html](file:///E:/Maximus/docs/user-manual/CCS_User_Manual_Multilingual.html)
+- **Interactive Offline HTML Edition (English / हिन्दी / ગુજરાતી):** [Maximus_User_Manual_Multilingual.html](file:///E:/Maximus/docs/user-manual/Maximus_User_Manual_Multilingual.html)
 
 ---
 
@@ -31,7 +31,7 @@ This is the complete, source-verified User Manual and End-User Training Guide fo
 - [x] **All 4 Authentication Projects** (`Maximus.Auth.Core`, `Maximus.Auth.Infrastructure`, `Maximus.Auth.Wpf`, `Maximus.Auth.WinCC`) covering 21 CFR Part 11 login, password policy, lockout, sessions, user/group management, and audit logs
 - [x] **Worker & Background Services** (`Maximus.Worker`, `Maximus.Services`) including 9 protocols, Store-and-Forward, Zero-Downtime Differential Hot-Reload, Active/Standby HA Leader Election, and EMS Alerts/Scheduled Reports
 - [x] **End-to-End Business Workflows, Roles & Permissions Matrix, Troubleshooting, FAQ, Beginner Training Guide, & Glossary**
-- [x] **Visual Architecture & Data-Flow Diagrams** ([ccs_system_architecture.jpg](file:///E:/Maximus/docs/images/ccs_system_architecture.jpg), [ccs_data_flow_pipeline.jpg](file:///E:/Maximus/docs/images/ccs_data_flow_pipeline.jpg))
+- [x] **Visual Architecture & Data-Flow Diagrams** ([maximus_system_architecture.jpg](file:///E:/Maximus/docs/images/maximus_system_architecture.jpg), [maximus_data_flow_pipeline.jpg](file:///E:/Maximus/docs/images/maximus_data_flow_pipeline.jpg))
 - [x] **Multi-Database Support (`SqlServer`, `PostgreSql`, `MySql`, `Oracle`, `Sqlite`)** for both End-Users (`appsettings.json`) and Developers (`CcsDbContextFactory`, `DatabaseSchemaHealer`, `DynamicMappingSink`, `SqlWorkerLeaseCoordinator`)
 - [x] **Universal Multi-Head Reporting & Digital Twin** (`Maximus.Reporting.Web`, `Maximus.Reporting.Universal.Desktop`, `Maximus.Reporting.Universal.WinCC`, `Maximus.DigitalTwin`, `Maximus.Predictive`, Excel/PDF/Image sample importer, `.maxpkg` bundling)
 - [x] **Runtime Autonomous AI Agent (`Maximus.AI`)** across `Maximus.Reporting.Web`, `Maximus.ConfigUI`, and `Maximus.Reporting.Universal.Desktop` (13 Shared tools + 10 ConfigUI Engineering tools, RBAC & prompt-injection guards, human confirmation workflow, offline deterministic planner)

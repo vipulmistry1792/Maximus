@@ -6,9 +6,9 @@ This directory provides **one dedicated developer document per project / module*
 
 ## Visual System Architecture
 
-![Maximus — Enterprise Industrial Architecture](images/ccs_system_architecture.jpg)
+![Maximus — Enterprise Industrial Architecture](images/maximus_system_architecture.jpg)
 
-![Maximus — Real-Time Data Flow & Security Pipeline](images/ccs_data_flow_pipeline.jpg)
+![Maximus — Real-Time Data Flow & Security Pipeline](images/maximus_data_flow_pipeline.jpg)
 
 ---
 

@@ -21,9 +21,9 @@ It connects shop-floor control systems—including **Siemens S7 PLCs, OPC UA ser
 
 ## Visual System & Data-Flow Architecture
 
-![Maximus — Enterprise Industrial Architecture](../images/ccs_system_architecture.jpg)
+![Maximus — Enterprise Industrial Architecture](../images/maximus_system_architecture.jpg)
 
-![Maximus — Real-Time Data Flow & Security Pipeline](../images/ccs_data_flow_pipeline.jpg)
+![Maximus — Real-Time Data Flow & Security Pipeline](../images/maximus_data_flow_pipeline.jpg)
 
 ---
 
